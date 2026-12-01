@@ -38,7 +38,7 @@ export function Onboarding({
           <img className="ob-logo" src="/logo.svg" alt="" width={56} height={56} />
           <h1>Never get caught without an answer</h1>
           <p className="lede">
-            Cue listens to both sides of your call and shows you what to say the moment you're asked something.
+            NarenAI listens to both sides of your call and shows you what to say the moment you're asked something.
           </p>
           <ul className="features">
             <li>
@@ -63,7 +63,7 @@ export function Onboarding({
       {step === 1 && (
         <section className="ob-step">
           <h1>Connect your AI</h1>
-          <p className="lede">Cue uses your own API keys, so you pay providers directly and nothing is resold.</p>
+          <p className="lede">NarenAI uses your own API keys, so you pay providers directly and nothing is resold.</p>
           <div className="stack">
             <KeyField provider="deepgram" saved={boot.hasDeepgramKey} onSaved={keySaved} />
             <KeyField provider="anthropic" saved={boot.hasAnthropicKey} onSaved={keySaved} />
@@ -81,8 +81,8 @@ export function Onboarding({
 
       {step === 2 && (
         <section className="ob-step">
-          <h1>Help Cue sound like you</h1>
-          <p className="lede">Optional, but answers get much better when Cue knows who you are.</p>
+          <h1>Help NarenAI sound like you</h1>
+          <p className="lede">Optional, but answers get much better when NarenAI knows who you are.</p>
           <label className="field">
             <span>About you and this call</span>
             <textarea

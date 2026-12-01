@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use parking_lot::Mutex;
 
-const SERVICE: &str = "app.cue.desktop";
+const SERVICE: &str = "app.narenai.desktop";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -52,7 +52,7 @@ impl Secrets {
             Ok(()) => None,
             Err(e) => {
                 log::warn!("credential store unavailable: {e}");
-                Some("Your system keychain isn't available, so this key will be forgotten when Cue quits.".into())
+                Some("Your system keychain isn't available, so this key will be forgotten when NarenAI quits.".into())
             }
         }
     }

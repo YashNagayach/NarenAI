@@ -81,7 +81,7 @@ jobs:
           args: ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         with:
-          name: cue-${{ matrix.os }}-${{ strategy.job-index }}
+          name: narenai-${{ matrix.os }}-${{ strategy.job-index }}
           path: |
             src-tauri/target/*/release/bundle/dmg/*.dmg
             src-tauri/target/*/release/bundle/nsis/*.exe

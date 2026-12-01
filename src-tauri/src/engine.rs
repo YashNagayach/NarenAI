@@ -214,11 +214,11 @@ impl Engine {
             }
             (Err(sys), Ok(_)) => self.send(UiEvent::Notice {
                 level: "warn",
-                message: format!("{sys} For now Cue can only hear your microphone."),
+                message: format!("{sys} For now NarenAI can only hear your microphone."),
             }),
             (Ok(_), Err(mic)) => self.send(UiEvent::Notice {
                 level: "warn",
-                message: format!("{mic} Cue can still hear the other side."),
+                message: format!("{mic} NarenAI can still hear the other side."),
             }),
             _ => {}
         }
@@ -232,7 +232,7 @@ impl Engine {
             let stop = stop.clone();
             let emit = self.emit.clone();
             std::thread::Builder::new()
-                .name("cue-mixer".into())
+                .name("narenai-mixer".into())
                 .spawn(move || run_mixer(chunk_rx, mixer, stop, audio_tx, emit))
                 .map_err(|e| e.to_string())?
         };
@@ -457,7 +457,7 @@ impl Engine {
             Some(q) => self.fire(AnswerKind::Manual, q, false),
             None => self.send(UiEvent::Notice {
                 level: "info",
-                message: "Nothing to answer yet. Cue answers what the other side just said.".into(),
+                message: "Nothing to answer yet. NarenAI answers what the other side just said.".into(),
             }),
         }
     }
@@ -694,7 +694,7 @@ mod tests {
     fn engine() -> (Arc<Engine>, Arc<Mutex<Vec<UiEvent>>>) {
         let events = Arc::new(Mutex::new(Vec::new()));
         let sink = events.clone();
-        let dir = std::env::temp_dir().join(format!("cue-engine-{}-{}", std::process::id(), rand_suffix()));
+        let dir = std::env::temp_dir().join(format!("narenai-engine-{}-{}", std::process::id(), rand_suffix()));
         let e = Engine::new(Arc::new(move |ev| sink.lock().push(ev)), dir.clone(), dir);
         (e, events)
     }

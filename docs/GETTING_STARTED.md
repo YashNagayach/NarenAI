@@ -1,6 +1,6 @@
-# Testing Cue: a beginner's guide
+# Testing NarenAI: a beginner's guide
 
-You don't need to know Rust, React or Tauri to test Cue. There are three ways to try it, from easiest to most technical:
+You don't need to know Rust, React or Tauri to test NarenAI. There are three ways to try it, from easiest to most technical:
 
 | Option | What you get | Time | Needs |
 |---|---|---|---|
@@ -9,7 +9,7 @@ You don't need to know Rust, React or Tauri to test Cue. There are three ways to
 | **C. Run from the source code** | The real app, and you can change the code | ~45 min first time | Node.js, Rust and build tools |
 
 > **What's what, in one line each**
-> **Rust** is the language of Cue's "engine": audio capture, transcription and talking to the AI.
+> **Rust** is the language of NarenAI's "engine": audio capture, transcription and talking to the AI.
 > **React** is the library the window's screens are built with.
 > **Tauri** wraps the two into one small desktop app.
 > **GitHub Actions** is GitHub's build service; it builds the installers for you, so you don't have to.
@@ -18,7 +18,7 @@ You don't need to know Rust, React or Tauri to test Cue. There are three ways to
 
 ## Before you start: get your two API keys
 
-Cue uses two online services. You create a free account with each and copy a "key" (a long password that lets Cue use your account).
+NarenAI uses two online services. You create a free account with each and copy a "key" (a long password that lets NarenAI use your account).
 
 1. **Deepgram** (turns speech into text)
    - Go to **console.deepgram.com**, sign up, and open **API Keys**.
@@ -28,7 +28,7 @@ Cue uses two online services. You create a free account with each and copy a "ke
    - Go to **console.anthropic.com**, sign up, open **Settings → Billing**, and add a small amount of credit (a few dollars is plenty for testing).
    - Open **Settings → API Keys → Create Key**, and copy it. It starts with `sk-ant-`.
 
-Keep both somewhere safe for a few minutes (a note is fine), and don't share them with anyone. Cue stores them in your computer's keychain once you paste them in.
+Keep both somewhere safe for a few minutes (a note is fine), and don't share them with anyone. NarenAI stores them in your computer's keychain once you paste them in.
 
 ---
 
@@ -36,29 +36,29 @@ Keep both somewhere safe for a few minutes (a note is fine), and don't share the
 
 ### 1. Download the installer
 1. Open your repository on GitHub, then click **Releases** on the right-hand side.
-2. Open the newest **Cue … (test build)** release and download the file for your computer:
-   - **Mac:** `Cue_…_universal.dmg`
-   - **Windows:** `Cue_…_x64-setup.exe`. Use `arm64-setup.exe` only on Arm laptops such as Snapdragon models.
+2. Open the newest **NarenAI … (test build)** release and download the file for your computer:
+   - **Mac:** `NarenAI_…_universal.dmg`
+   - **Windows:** `NarenAI_…_x64-setup.exe`. Use `arm64-setup.exe` only on Arm laptops such as Snapdragon models.
 
 If there's no release yet, check the **Actions** tab. The **Release** build takes about 15–25 minutes; wait for the green tick.
 
 ### 2. Install it
 
 **Mac**
-1. Double-click the `.dmg`, then drag **Cue** into **Applications**.
-2. Open Cue from Applications. Because this test build isn't notarized by Apple yet, macOS will refuse the first time ("Cue can't be opened…"). That's expected.
-3. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the message about Cue. Confirm with your password.
-4. If macOS instead says the app "is damaged", open the **Terminal** app, paste this line and press Enter, then open Cue again:
+1. Double-click the `.dmg`, then drag **NarenAI** into **Applications**.
+2. Open NarenAI from Applications. Because this test build isn't notarized by Apple yet, macOS will refuse the first time ("NarenAI can't be opened…"). That's expected.
+3. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the message about NarenAI. Confirm with your password.
+4. If macOS instead says the app "is damaged", open the **Terminal** app, paste this line and press Enter, then open NarenAI again:
    ```
-   xattr -dr com.apple.quarantine /Applications/Cue.app
+   xattr -dr com.apple.quarantine /Applications/NarenAI.app
    ```
 
 **Windows**
 1. Double-click the `.exe`.
 2. Windows SmartScreen may show "Windows protected your PC", because the test build isn't code-signed yet. Click **More info → Run anyway**.
-3. Finish the installer. Cue appears in the Start menu.
+3. Finish the installer. NarenAI appears in the Start menu.
 
-### 3. Set up Cue (one time)
+### 3. Set up NarenAI (one time)
 1. **Get started**, then paste your **Deepgram** key and click **Connect**. Do the same for **Anthropic**. Both should turn green with ✓ Connected.
 2. Optionally write two or three lines about yourself (for example: "I'm Yash, a product manager at X. Today I'm presenting our roadmap.").
 3. Click **Finish setup**.
@@ -66,8 +66,8 @@ If there's no release yet, check the **Actions** tab. The **Release** build take
 ### 4. Run a test call (no meeting needed)
 1. Put on **headphones** for the cleanest transcript. Speakers work too.
 2. Open a video in your browser where people ask questions, such as a podcast interview or a mock interview on YouTube. This plays the role of the other side ("Them").
-3. In Cue, press **Start listening**.
-   - **Mac, first time only:** allow **Microphone** and **System Audio Recording** when asked. If you missed the prompts, go to System Settings → Privacy & Security, turn Cue on in both lists, and then quit and reopen Cue.
+3. In NarenAI, press **Start listening**.
+   - **Mac, first time only:** allow **Microphone** and **System Audio Recording** when asked. If you missed the prompts, go to System Settings → Privacy & Security, turn NarenAI on in both lists, and then quit and reopen NarenAI.
 4. Play the video. You should see:
    - The **Them** and **You** level bars moving.
    - Lines appearing in the transcript, tagged **THEM** (the video) and **YOU** (your voice).
@@ -75,7 +75,7 @@ If there's no release yet, check the **Actions** tab. The **Release** build take
 5. Try the other features:
    - **Answer now:** ⌘⇧↩ on Mac, Ctrl+Shift+Enter on Windows.
    - **Screen:** asks about what's on your screen. On Mac it will ask for Screen Recording permission the first time.
-   - Type a question into **Ask Cue anything…** and press Enter.
+   - Type a question into **Ask NarenAI anything…** and press Enter.
 6. Press **End**, then **Write notes**. Check that the summary and action items make sense.
 
 ### 5. Tell me what you saw
@@ -100,9 +100,9 @@ Screenshots of anything odd help a lot.
 
 | What you see | What to do |
 |---|---|
-| "Cue can't hear your meeting audio" (Mac) | System Settings → Privacy & Security → **Screen & System Audio Recording**: turn on Cue, then quit and reopen Cue. Hearing the other side needs **macOS 14.6 or newer**. |
+| "NarenAI can't hear your meeting audio" (Mac) | System Settings → Privacy & Security → **Screen & System Audio Recording**: turn on NarenAI, then quit and reopen NarenAI. Hearing the other side needs **macOS 14.6 or newer**. |
 | No **You** transcript | Check the microphone permission (Mac), or Windows Settings → Privacy & security → Microphone → *Let desktop apps access your microphone*. |
-| **Them** works only with speakers, not headphones | Cue records your computer's default output. Make the headphones the default output device before you press Start. |
+| **Them** works only with speakers, not headphones | NarenAI records your computer's default output. Make the headphones the default output device before you press Start. |
 | "Deepgram rejected your API key" / "Claude rejected your API key" | Settings (gear icon) → API keys → **Replace key**, then paste it again. Make sure there are no spaces. |
 | "out of credit" / "Rate limit" | Add credit in that provider's console, or wait a minute. |
 | Shortcuts do nothing | Another app may already use that key combination. Use the buttons in the window instead, and tell me so we can make shortcuts configurable. |
@@ -158,12 +158,12 @@ Use this when you want to change code and see it immediately.
 
 ### Get the code and run it
 ```
-git clone https://github.com/YashNagayach/cue.git
-cd cue
+git clone https://github.com/YashNagayach/NarenAI.git
+cd NarenAI
 npm install
 npm run tauri dev
 ```
-The first run compiles everything and takes **5–10 minutes**; later runs take seconds. The Cue window opens by itself. Edit files in `src/` (screens) and the window updates live; edits in `src-tauri/` (engine) rebuild automatically.
+The first run compiles everything and takes **5–10 minutes**; later runs take seconds. The NarenAI window opens by itself. Edit files in `src/` (screens) and the window updates live; edits in `src-tauri/` (engine) rebuild automatically.
 
 If `git` isn't installed, use **Code → Download ZIP** on GitHub instead of `git clone`.
 

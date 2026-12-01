@@ -157,7 +157,7 @@ export function createMockBackend(): Backend {
       streamText(
         NOTES,
         (t) => emit({ type: "notesDelta", text: t }),
-        () => emit({ type: "notesDone", savedTo: "~/Library/Application Support/app.cue.desktop/sessions/2026-12-01 10-02-11.md" }),
+        () => emit({ type: "notesDone", savedTo: "~/Library/Application Support/app.narenai.desktop/sessions/2026-12-01 10-02-11.md" }),
         demo === "ended" ? 0 : 300,
       );
     },

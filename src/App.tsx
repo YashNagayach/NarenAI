@@ -77,7 +77,7 @@ export default function App() {
     [boot, warn],
   );
 
-  if (loadError) return <div className="fatal">Cue couldn't start: {loadError}</div>;
+  if (loadError) return <div className="fatal">NarenAI couldn't start: {loadError}</div>;
   if (!boot) return <div className="boot" aria-busy />;
 
   const needsSetup = !boot.settings.onboarded || !boot.hasAnthropicKey || !boot.hasDeepgramKey;
@@ -140,7 +140,7 @@ function TopBar({
     <header className="topbar" data-tauri-drag-region>
       <span className="brand" data-tauri-drag-region>
         <img src="/logo.svg" alt="" width={18} height={18} />
-        Cue
+        NarenAI
       </span>
       {showControls && (
         <span className="status" data-state={state.session} title={state.sessionMessage ?? undefined}>
@@ -155,7 +155,7 @@ function TopBar({
             className={`icon ${boot.settings.alwaysOnTop ? "active" : ""}`}
             onClick={onTogglePin}
             aria-pressed={boot.settings.alwaysOnTop}
-            title={boot.settings.alwaysOnTop ? "Keeping Cue on top" : "Keep Cue on top"}
+            title={boot.settings.alwaysOnTop ? "Keeping NarenAI on top" : "Keep NarenAI on top"}
           >
             <Pin />
           </button>
@@ -245,7 +245,7 @@ function IdleView({
     <main className="idle">
       <div className="idle-card">
         <h1>Ready for your call</h1>
-        <p className="lede">Start listening when your call begins. Cue suggests a reply whenever you're asked something.</p>
+        <p className="lede">Start listening when your call begins. NarenAI suggests a reply whenever you're asked something.</p>
         <ModePicker value={boot.settings.mode} onChange={(mode) => void onSettings({ ...boot.settings, mode })} />
         <p className="context-line">
           {ctx ? (
@@ -275,7 +275,7 @@ function IdleView({
           <kbd>{boot.shortcuts.toggle}</kbd>
         </dd>
       </dl>
-      <p className="fineprint center">Cue is visible to you only on your screen and never joins the call. Let others know if you're transcribing.</p>
+      <p className="fineprint center">NarenAI is visible to you only on your screen and never joins the call. Let others know if you're transcribing.</p>
     </main>
   );
 }
@@ -331,8 +331,8 @@ function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; war
             ref={input}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={withScreen ? "Ask about your screen…" : "Ask Cue anything…"}
-            aria-label="Ask Cue"
+            placeholder={withScreen ? "Ask about your screen…" : "Ask NarenAI anything…"}
+            aria-label="Ask NarenAI"
           />
           <button
             type="button"
@@ -362,7 +362,7 @@ function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; war
               void call(backend.setMuted(!muted));
             }}
             aria-pressed={muted}
-            title={muted ? "Your mic is paused for Cue" : "Pause your mic for Cue"}
+            title={muted ? "Your mic is paused for NarenAI" : "Pause your mic for NarenAI"}
           >
             {muted ? <MicOff /> : <Mic />}
           </button>

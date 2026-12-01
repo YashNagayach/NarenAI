@@ -79,7 +79,7 @@ export function SettingsSheet({
               <textarea
                 rows={6}
                 value={s.context}
-                placeholder="Who you are, what you sell or build, goals for this call, facts you want Cue to use."
+                placeholder="Who you are, what you sell or build, goals for this call, facts you want NarenAI to use."
                 onChange={(e) => update({ context: e.target.value })}
               />
             </label>
@@ -143,7 +143,7 @@ export function SettingsSheet({
 
           <section>
             <h3>Window</h3>
-            <Toggle label="Keep Cue on top" checked={s.alwaysOnTop} onChange={(alwaysOnTop) => update({ alwaysOnTop }, true)} />
+            <Toggle label="Keep NarenAI on top" checked={s.alwaysOnTop} onChange={(alwaysOnTop) => update({ alwaysOnTop }, true)} />
             <dl className="shortcuts">
               <dt>Answer now</dt>
               <dd>
@@ -153,7 +153,7 @@ export function SettingsSheet({
               <dd>
                 <kbd>{boot.shortcuts.screen}</kbd>
               </dd>
-              <dt>Show / hide Cue</dt>
+              <dt>Show / hide NarenAI</dt>
               <dd>
                 <kbd>{boot.shortcuts.toggle}</kbd>
               </dd>
@@ -170,7 +170,7 @@ export function SettingsSheet({
 
           <p className="fineprint">
             During a call, audio streams to Deepgram for transcription and text goes to Anthropic for answers. Screenshots are
-            only taken when you ask. Transcripts and notes are saved on this computer. Cue {boot.version}
+            only taken when you ask. Transcripts and notes are saved on this computer. NarenAI {boot.version}
           </p>
         </div>
       </aside>

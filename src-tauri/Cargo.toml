@@ -1,13 +1,13 @@
 [package]
-name = "cue"
+name = "narenai"
 version = "0.1.0"
-description = "Cue - a fast, simple real-time meeting copilot"
+description = "NarenAI - a fast, simple real-time meeting copilot"
 edition = "2021"
 rust-version = "1.85"
 license = "UNLICENSED"
 
 [lib]
-name = "cue_lib"
+name = "narenai_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -35,7 +35,7 @@ url = "2"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 tauri-plugin-opener = "2.7"
 
-# Screen capture for "ask about my screen". Cue targets macOS and Windows; on
+# Screen capture for "ask about my screen". NarenAI targets macOS and Windows; on
 # Linux (dev/CI only) the feature reports itself as unavailable.
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 xcap = "0.9"

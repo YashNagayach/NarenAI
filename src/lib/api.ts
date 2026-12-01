@@ -36,7 +36,7 @@ function tauriBackend(): Backend {
     setMuted: (muted) => invoke("set_muted", { muted }),
     generateNotes: () => invoke("generate_notes"),
     setAlwaysOnTop: (on) => getCurrentWindow().setAlwaysOnTop(on),
-    onEvent: (cb) => listen<UiEvent>("cue", (e) => cb(e.payload)),
+    onEvent: (cb) => listen<UiEvent>("narenai", (e) => cb(e.payload)),
   };
 }
 

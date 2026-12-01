@@ -35,10 +35,10 @@ fn capture_primary() -> Result<RgbaImage, String> {
 fn permission_hint(raw: &str) -> String {
     if cfg!(target_os = "macos") {
         format!(
-            "Cue couldn't capture your screen. Allow it under System Settings → Privacy & Security → Screen & System Audio Recording. ({raw})"
+            "NarenAI couldn't capture your screen. Allow it under System Settings → Privacy & Security → Screen & System Audio Recording. ({raw})"
         )
     } else {
-        format!("Cue couldn't capture your screen: {raw}")
+        format!("NarenAI couldn't capture your screen: {raw}")
     }
 }
 

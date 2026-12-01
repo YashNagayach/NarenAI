@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Cue transcribes what you say so it can follow the conversation.</string>
+  <string>NarenAI transcribes what you say so it can follow the conversation.</string>
   <key>NSAudioCaptureUsageDescription</key>
-  <string>Cue listens to your call's audio so it can transcribe the other side and suggest replies.</string>
+  <string>NarenAI listens to your call's audio so it can transcribe the other side and suggest replies.</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
 </dict>

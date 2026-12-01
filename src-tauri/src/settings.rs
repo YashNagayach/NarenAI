@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn round_trips_and_fills_defaults() {
-        let dir = std::env::temp_dir().join(format!("cue-settings-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("narenai-settings-{}", std::process::id()));
         let s = Settings {
             context: "PM at Acme".into(),
             mode: Mode::Sales,

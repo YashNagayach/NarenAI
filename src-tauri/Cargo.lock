@@ -910,34 +910,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cue"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "cpal",
- "crossbeam-channel",
- "futures-util",
- "image",
- "keyring",
- "log",
- "parking_lot",
- "reqwest",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "thiserror 2.0.21",
- "tokio",
- "tokio-tungstenite",
- "url",
- "xcap",
-]
-
-[[package]]
 name = "darling"
 version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2862,6 +2834,34 @@ dependencies = [
  "serde",
  "thiserror 2.0.21",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "narenai"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "cpal",
+ "crossbeam-channel",
+ "futures-util",
+ "image",
+ "keyring",
+ "log",
+ "parking_lot",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-tungstenite",
+ "url",
+ "xcap",
 ]
 
 [[package]]

@@ -7,8 +7,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use cue_lib::llm::{Claude, LlmError, Prompt, RequestOptions};
-use cue_lib::stt::{self, SttConfig, SttEvent, SttStatus};
+use narenai_lib::llm::{Claude, LlmError, Prompt, RequestOptions};
+use narenai_lib::stt::{self, SttConfig, SttEvent, SttStatus};
 use futures_util::{SinkExt, StreamExt};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};

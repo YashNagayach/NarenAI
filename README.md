@@ -1,7 +1,7 @@
-# Cue
+# NarenAI
 
 **A fast, simple real-time copilot for calls on macOS and Windows.**
-Cue listens to both sides of a meeting, transcribes them live, and suggests what to say the moment you're asked something. When the call ends it writes your notes.
+NarenAI listens to both sides of a meeting, transcribes them live, and suggests what to say the moment you're asked something. When the call ends it writes your notes.
 
 - **One button.** Paste two API keys once, then press *Start listening*. Replies appear on their own when the other side asks a question.
 - **Fast.** Native Rust audio, a two-channel streaming transcript, speculative answering and a pre-warmed prompt cache. Each answer shows how long its first words took.
@@ -16,26 +16,26 @@ Cue listens to both sides of a meeting, transcribes them live, and suggests what
 
 ---
 
-## Using Cue
+## Using NarenAI
 
-1. **Connect your AI.** Cue uses your own keys. You pay providers directly, and keys are stored in Keychain / Credential Manager.
+1. **Connect your AI.** NarenAI uses your own keys. You pay providers directly, and keys are stored in Keychain / Credential Manager.
    - Deepgram (live transcription): console.deepgram.com
    - Anthropic (answers, using Claude Opus 5.5 by default): console.anthropic.com
-2. **Tell Cue about you** (optional): a few lines about who you are and what the call is about, plus names Cue should spell right.
+2. **Tell NarenAI about you** (optional): a few lines about who you are and what the call is about, plus names NarenAI should spell right.
 3. **Start listening** when your call starts. Then use:
 
 | Action | macOS | Windows |
 |---|---|---|
 | Answer the last question now | ⌘⇧↩ | Ctrl+Shift+Enter |
 | Ask about what's on screen | ⌥⌘↩ | Ctrl+Alt+Enter |
-| Show / hide Cue | ⌘⇧Space | Ctrl+Shift+Space |
+| Show / hide NarenAI | ⌘⇧Space | Ctrl+Shift+Space |
 | Stop a streaming answer | Esc | Esc |
 
-You can also type a question into *Ask Cue anything*, with your screen attached if you toggle that on. Press **End** to finish, then **Write notes** for a summary, decisions, action items and open questions. Copy them with one click; they're also saved as Markdown in the app's data folder (`sessions/`).
+You can also type a question into *Ask NarenAI anything*, with your screen attached if you toggle that on. Press **End** to finish, then **Write notes** for a summary, decisions, action items and open questions. Copy them with one click; they're also saved as Markdown in the app's data folder (`sessions/`).
 
-**Permissions on macOS:** the first time you start, macOS asks for *Microphone* and *System Audio Recording* access. *Screen Recording* is only requested when you first ask about your screen. Capturing the other side needs macOS 14.6 or later; on older versions Cue hears only your microphone and tells you so.
+**Permissions on macOS:** the first time you start, macOS asks for *Microphone* and *System Audio Recording* access. *Screen Recording* is only requested when you first ask about your screen. Capturing the other side needs macOS 14.6 or later; on older versions NarenAI hears only your microphone and tells you so.
 
-**Tip:** wear headphones. Cue filters out your mic picking up the other side's audio, but headphones give the cleanest transcript.
+**Tip:** wear headphones. NarenAI filters out your mic picking up the other side's audio, but headphones give the cleanest transcript.
 
 ---
 
@@ -43,7 +43,7 @@ You can also type a question into *Ask Cue anything*, with your screen attached 
 
 ```
 ┌──────────────────────── Tauri 2 window (React, strict CSP) ────────────────────────┐
-│ Onboarding · Live view · Notes · Settings   ← typed events ("cue") / 11 commands   │
+│ Onboarding · Live view · Notes · Settings   ← typed events ("narenai") / 11 commands│
 └────────────────────────────────────────────┬───────────────────────────────────────┘
                                              │  no audio, no keys, no network here
 ┌────────────────────────────── Rust core (src-tauri/src) ───────────────────────────┐
@@ -65,9 +65,9 @@ You can also type a question into *Ask Cue anything*, with your screen attached 
 ```
 
 ### Latency design
-Time-to-answer in this category is dominated by end-of-speech detection and the model's time to first token, not the UI framework. Cue attacks both:
+Time-to-answer in this category is dominated by end-of-speech detection and the model's time to first token, not the UI framework. NarenAI attacks both:
 
-| Stage | What Cue does |
+| Stage | What NarenAI does |
 |---|---|
 | Capture → STT | Resampled natively in the audio callback; 40 ms frames over a persistent WebSocket. No base64, no JS in the audio path. |
 | End of speech | 300 ms endpointing, with `UtteranceEnd` as a backstop. A question that stays stable for 450 ms is answered *before* endpointing fires, then kept if the final text matches (≥ 75% word overlap) or re-asked if it changed. |
@@ -75,15 +75,15 @@ Time-to-answer in this category is dominated by end-of-speech detection and the 
 | Render | Text deltas stream straight into the card. Audio meters bypass React state, so the UI doesn't re-render 8 times a second. |
 
 ### Security
-Cue applies the specific lessons from the public Cluely audit (see [`docs/COMPETITOR_ANALYSIS.md`](docs/COMPETITOR_ANALYSIS.md)):
-- **Navigation lock:** the webview may only load Cue's own pages (`on_navigation`); new windows are denied.
+NarenAI applies the specific lessons from the public Cluely audit (see [`docs/COMPETITOR_ANALYSIS.md`](docs/COMPETITOR_ANALYSIS.md)):
+- **Navigation lock:** the webview may only load NarenAI's own pages (`on_navigation`); new windows are denied.
 - **No generic IPC bridge:** 11 explicit commands. The webview's capabilities are just events, two window controls and two allow-listed console URLs.
 - **Model output can't navigate:** Markdown is rendered to React elements by a small parser that turns links into plain text.
 - **Prompt-injection guard:** the system prompt treats the transcript and screenshots as data, and the model is told never to output links.
 - **Strict CSP** and a frozen prototype. Keys stay in the keychain and in Rust.
 
 ### Deliberately not included
-Cue is a visible assistant. It does **not** hide itself from screen sharing, the Dock/taskbar or Activity Monitor, and it doesn't try to evade proctoring or interview-integrity checks. Those features are what several competitors sell. They create legal and platform risk (fraud, terms violations, notarization and anti-virus problems) and they aren't needed for meetings, sales or support. The idle screen reminds users to tell others when they're transcribing.
+NarenAI is a visible assistant. It does **not** hide itself from screen sharing, the Dock/taskbar or Activity Monitor, and it doesn't try to evade proctoring or interview-integrity checks. Those features are what several competitors sell. They create legal and platform risk (fraud, terms violations, notarization and anti-virus problems) and they aren't needed for meetings, sales or support. The idle screen reminds users to tell others when they're transcribing.
 
 ---
 
@@ -132,9 +132,9 @@ Not yet verified (needs real hardware and keys):
 - Screen capture (`xcap`) and the signed and notarized builds.
 
 ## Roadmap
-1. **Hosted mode:** an optional Cue account so users don't need API keys. A small backend would mint short-lived Deepgram tokens and proxy Claude with usage metering.
+1. **Hosted mode:** an optional NarenAI account so users don't need API keys. A small backend would mint short-lived Deepgram tokens and proxy Claude with usage metering.
 2. **Auto-update** with signed updates (`tauri-plugin-updater`), staged rollouts and a soft minimum version.
-3. **macOS 13–14.5 system audio** through ScreenCaptureKit, and **per-app capture** (WASAPI process loopback) so Cue hears only the meeting app.
+3. **macOS 13–14.5 system audio** through ScreenCaptureKit, and **per-app capture** (WASAPI process loopback) so NarenAI hears only the meeting app.
 4. **Echo cancellation** on the mic channel for people on speakers.
 5. **Local OCR** before screenshots, so less goes to the model and answers come faster.
 6. **On-device transcription** option (Apple Silicon / NPU) for privacy and offline use.

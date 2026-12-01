@@ -20,11 +20,11 @@ jobs:
         run: |
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease \
-            --title "Cue $GITHUB_REF_NAME (test build)" \
+            --title "NarenAI $GITHUB_REF_NAME (test build)" \
             --notes "Test build. See docs/GETTING_STARTED.md for how to install and test.
-          - macOS (Apple Silicon and Intel): Cue_*_universal.dmg
-          - Windows (most PCs): Cue_*_x64-setup.exe
-          - Windows on Arm (e.g. Snapdragon laptops): Cue_*_arm64-setup.exe
+          - macOS (Apple Silicon and Intel): NarenAI_*_universal.dmg
+          - Windows (most PCs): NarenAI_*_x64-setup.exe
+          - Windows on Arm (e.g. Snapdragon laptops): NarenAI_*_arm64-setup.exe
 
           These builds are not notarized/code-signed yet, so macOS and Windows will warn you the first time you open them."
 
@@ -68,6 +68,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: Cue ${{ github.ref_name }} (test build)
+          releaseName: NarenAI ${{ github.ref_name }} (test build)
           prerelease: true
           args: ${{ matrix.args }}

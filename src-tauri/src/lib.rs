@@ -1,4 +1,4 @@
-//! Cue: a fast, simple real-time meeting copilot.
+//! NarenAI: a fast, simple real-time meeting copilot.
 
 pub mod audio;
 pub mod detector;
@@ -137,7 +137,7 @@ fn generate_notes(engine: EngineState<'_>) {
     engine.generate_notes();
 }
 
-/// Only Cue's own bundled pages may load in its webview.
+/// Only NarenAI's own bundled pages may load in its webview.
 fn is_app_url(url: &url::Url) -> bool {
     match url.scheme() {
         "tauri" => true,
@@ -153,7 +153,7 @@ fn is_app_url(url: &url::Url) -> bool {
 fn create_main_window(app: &AppHandle, on_top: bool) -> tauri::Result<()> {
     #[allow(unused_mut)]
     let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("Cue")
+        .title("NarenAI")
         .inner_size(400.0, 660.0)
         .min_inner_size(340.0, 440.0)
         .resizable(true)
@@ -229,7 +229,7 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             let handle = app.handle().clone();
             let emit: Emit = Arc::new(move |ev| {
-                let _ = handle.emit("cue", ev);
+                let _ = handle.emit("narenai", ev);
             });
             let engine = Engine::new(emit, config_dir, data_dir);
             let on_top = engine.settings().always_on_top;
@@ -262,7 +262,7 @@ pub fn run() {
             generate_notes
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Cue");
+        .expect("error while running NarenAI");
 }
 
 #[cfg(test)]

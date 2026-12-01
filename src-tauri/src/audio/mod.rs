@@ -70,7 +70,7 @@ pub fn start(tx: Sender<Chunk>) -> (CaptureHandle, CaptureReport) {
     let (report_tx, report_rx) = mpsc::channel::<CaptureReport>();
 
     let thread = std::thread::Builder::new()
-        .name("cue-audio".into())
+        .name("narenai-audio".into())
         .spawn(move || {
             let host = cpal::default_host();
 
@@ -199,15 +199,15 @@ fn friendly(source: Source, raw: &str) -> String {
     if lower.contains("permission") || lower.contains("denied") || lower.contains("not authorized") {
         let hint = match source {
             Source::Them if cfg!(target_os = "macos") => {
-                "Allow Cue under System Settings → Privacy & Security → Screen & System Audio Recording."
+                "Allow NarenAI under System Settings → Privacy & Security → Screen & System Audio Recording."
             }
             Source::You if cfg!(target_os = "macos") => {
-                "Allow Cue under System Settings → Privacy & Security → Microphone."
+                "Allow NarenAI under System Settings → Privacy & Security → Microphone."
             }
             Source::You => "Allow microphone access for desktop apps in Windows Settings → Privacy → Microphone.",
             Source::Them => "Check your audio output device.",
         };
-        format!("Cue can't hear your {what}. {hint}")
+        format!("NarenAI can't hear your {what}. {hint}")
     } else {
         format!("Couldn't start {what}: {raw}")
     }
