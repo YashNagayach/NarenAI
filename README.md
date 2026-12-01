@@ -1,0 +1,139 @@
+# Cue
+
+**A fast, simple real-time copilot for calls on macOS and Windows.**
+Cue listens to both sides of a meeting, transcribes them live, and suggests what to say the moment you're asked something. When the call ends it writes your notes.
+
+- **One button.** Paste two API keys once, then press *Start listening*. Replies appear on their own when the other side asks a question.
+- **Fast.** Native Rust audio, a two-channel streaming transcript, speculative answering and a pre-warmed prompt cache. Each answer shows how long its first words took.
+- **Small and private.** Tauri shell with a Rust core. Keys live in the OS keychain, audio never touches the web layer, and transcripts are saved only on your computer.
+
+<p>
+  <img src="docs/screenshots/live.png" width="300" alt="Live call with a suggested reply">
+  <img src="docs/screenshots/notes.png" width="300" alt="Notes after the call">
+</p>
+
+---
+
+## Using Cue
+
+1. **Connect your AI.** Cue uses your own keys. You pay providers directly, and keys are stored in Keychain / Credential Manager.
+   - Deepgram (live transcription): console.deepgram.com
+   - Anthropic (answers, using Claude Opus 5.5 by default): console.anthropic.com
+2. **Tell Cue about you** (optional): a few lines about who you are and what the call is about, plus names Cue should spell right.
+3. **Start listening** when your call starts. Then use:
+
+| Action | macOS | Windows |
+|---|---|---|
+| Answer the last question now | ⌘⇧↩ | Ctrl+Shift+Enter |
+| Ask about what's on screen | ⌥⌘↩ | Ctrl+Alt+Enter |
+| Show / hide Cue | ⌘⇧Space | Ctrl+Shift+Space |
+| Stop a streaming answer | Esc | Esc |
+
+You can also type a question into *Ask Cue anything*, with your screen attached if you toggle that on. Press **End** to finish, then **Write notes** for a summary, decisions, action items and open questions. Copy them with one click; they're also saved as Markdown in the app's data folder (`sessions/`).
+
+**Permissions on macOS:** the first time you start, macOS asks for *Microphone* and *System Audio Recording* access. *Screen Recording* is only requested when you first ask about your screen. Capturing the other side needs macOS 14.6 or later; on older versions Cue hears only your microphone and tells you so.
+
+**Tip:** wear headphones. Cue filters out your mic picking up the other side's audio, but headphones give the cleanest transcript.
+
+---
+
+## How it's built
+
+```
+┌──────────────────────── Tauri 2 window (React, strict CSP) ────────────────────────┐
+│ Onboarding · Live view · Notes · Settings   ← typed events ("cue") / 11 commands   │
+└────────────────────────────────────────────┬───────────────────────────────────────┘
+                                             │  no audio, no keys, no network here
+┌────────────────────────────── Rust core (src-tauri/src) ───────────────────────────┐
+│ audio/    cpal capture: system output (WASAPI loopback / Core Audio tap) + mic      │
+│           → mono → windowed-sinc low-pass + resample to 16 kHz in the callback      │
+│ mixer     40 ms wall-clock frames, ch0 = them, ch1 = you; jitter + drift control    │
+│ stt       Deepgram nova-3 WebSocket, multichannel (exact speaker attribution),      │
+│           300 ms endpointing, key-term boosting, auto-reconnect with audio replay   │
+│ transcript turns from interim/final/speech_final; mic-echo suppression            │
+│ detector  question detection (conservative)                                         │
+│ engine    speculative answer after 450 ms of a stable interim question,             │
+│           confirmed or re-fired on end of speech; one active answer, cancellable    │
+│ llm       Claude Messages API over raw HTTP/SSE (no official Rust SDK): streaming,  │
+│           cached system+context prefix, pre-warm (max_tokens: 0) at start and       │
+│           every 4.5 min, refusal fallbacks, one retry on transient errors           │
+│ screen    on-demand capture → ≤1568 px JPEG (only when you ask)                     │
+│ secrets   OS keychain        settings  JSON in app config dir                       │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Latency design
+Time-to-answer in this category is dominated by end-of-speech detection and the model's time to first token, not the UI framework. Cue attacks both:
+
+| Stage | What Cue does |
+|---|---|
+| Capture → STT | Resampled natively in the audio callback; 40 ms frames over a persistent WebSocket. No base64, no JS in the audio path. |
+| End of speech | 300 ms endpointing, with `UtteranceEnd` as a backstop. A question that stays stable for 450 ms is answered *before* endpointing fires, then kept if the final text matches (≥ 75% word overlap) or re-asked if it changed. |
+| First token | Effort `low` for live answers. The system prompt plus your context form a cached prefix that is pre-warmed at session start and kept warm, and HTTP connections are reused. Optional *Turbo* uses Claude fast mode (2× price). |
+| Render | Text deltas stream straight into the card. Audio meters bypass React state, so the UI doesn't re-render 8 times a second. |
+
+### Security
+Cue applies the specific lessons from the public Cluely audit (see [`docs/COMPETITOR_ANALYSIS.md`](docs/COMPETITOR_ANALYSIS.md)):
+- **Navigation lock:** the webview may only load Cue's own pages (`on_navigation`); new windows are denied.
+- **No generic IPC bridge:** 11 explicit commands. The webview's capabilities are just events, two window controls and two allow-listed console URLs.
+- **Model output can't navigate:** Markdown is rendered to React elements by a small parser that turns links into plain text.
+- **Prompt-injection guard:** the system prompt treats the transcript and screenshots as data, and the model is told never to output links.
+- **Strict CSP** and a frozen prototype. Keys stay in the keychain and in Rust.
+
+### Deliberately not included
+Cue is a visible assistant. It does **not** hide itself from screen sharing, the Dock/taskbar or Activity Monitor, and it doesn't try to evade proctoring or interview-integrity checks. Those features are what several competitors sell. They create legal and platform risk (fraud, terms violations, notarization and anti-virus problems) and they aren't needed for meetings, sales or support. The idle screen reminds users to tell others when they're transcribing.
+
+---
+
+## Development
+
+Requirements: Node 22+, Rust (stable), and on Linux for development: `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev libxdo-dev`.
+
+```bash
+npm install
+npm run tauri dev        # run the desktop app with hot reload
+npm run dev              # UI only, in a browser, with a scripted demo backend
+                         #   http://localhost:1420/?demo=onboarding | idle | live | ended
+```
+
+Tests:
+
+```bash
+npm run typecheck && npm test                          # frontend: store + markdown (13 tests)
+cd src-tauri && cargo test                             # Rust: 42 unit + 5 integration tests
+cargo clippy --all-targets -- -D warnings
+```
+
+The integration tests (`src-tauri/tests/network.rs`) run the real Claude SSE client and the real Deepgram WebSocket client against local mock servers. They cover streaming, the request shape, retry on overload, auth and refusal errors, audio upload, the flush after `CloseStream`, and fail-fast on a bad key.
+
+### Building installers
+`.github/workflows/ci.yml` tests on Linux, then builds:
+- **macOS** universal (Apple Silicon + Intel) `.dmg`, minimum macOS 13
+- **Windows** x64 `.exe` (NSIS) + `.msi`, and an Arm64 `.exe`
+
+To sign and notarize macOS builds, add these repository secrets: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`. Windows code signing (e.g. Azure Trusted Signing) isn't wired up yet; unsigned installers trigger SmartScreen warnings.
+
+Local release build: `npm run tauri build`.
+
+---
+
+## Status
+
+What was verified while building this (on Linux):
+- All Rust unit and integration tests and the frontend tests pass; clippy is clean with warnings as errors.
+- The full Tauri app builds, launches, and loads its UI through the Rust backend under the strict CSP.
+- Every screen was exercised in a browser against the demo backend, in light and dark mode and at the minimum window size, with no console errors.
+
+Not yet verified (needs real hardware and keys):
+- Live audio capture on macOS and Windows, including permission prompts and Core Audio tap behaviour.
+- A real call through Deepgram and Claude, and end-to-end latency numbers.
+- Screen capture (`xcap`) and the signed and notarized builds.
+
+## Roadmap
+1. **Hosted mode:** an optional Cue account so users don't need API keys. A small backend would mint short-lived Deepgram tokens and proxy Claude with usage metering.
+2. **Auto-update** with signed updates (`tauri-plugin-updater`), staged rollouts and a soft minimum version.
+3. **macOS 13–14.5 system audio** through ScreenCaptureKit, and **per-app capture** (WASAPI process loopback) so Cue hears only the meeting app.
+4. **Echo cancellation** on the mic channel for people on speakers.
+5. **Local OCR** before screenshots, so less goes to the model and answers come faster.
+6. **On-device transcription** option (Apple Silicon / NPU) for privacy and offline use.
+7. Configurable shortcuts, a choice of monitor for screen questions, and a searchable session history.

@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState } from "react";
+import type { Bootstrap, Settings } from "../lib/types";
+import { KeyField } from "./KeyField";
+import { ModePicker } from "./ModePicker";
+import { X } from "./icons";
+
+const LANGUAGES: Array<[string, string]> = [
+  ["en", "English"],
+  ["multi", "Multilingual (auto-detect)"],
+  ["es", "Spanish"],
+  ["fr", "French"],
+  ["de", "German"],
+  ["it", "Italian"],
+  ["pt", "Portuguese"],
+  ["nl", "Dutch"],
+  ["hi", "Hindi"],
+];
+
+function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
+  return (
+    <label className="toggle-row">
+      <span>
+        <span className="toggle-label">{label}</span>
+        {hint && <span className="toggle-hint">{hint}</span>}
+      </span>
+      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
+export function SettingsSheet({
+  boot,
+  onChange,
+  onKeysChanged,
+  onClose,
+  onWarning,
+}: {
+  boot: Bootstrap;
+  onChange: (s: Settings) => void;
+  onKeysChanged: () => Promise<void>;
+  onClose: () => void;
+  onWarning: (m: string) => void;
+}) {
+  const [s, setS] = useState(boot.settings);
+  const timer = useRef<number | undefined>(undefined);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => closeRef.current?.focus(), []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  /** Apply immediately in the UI; persist after typing pauses. */
+  const update = (patch: Partial<Settings>, immediate = false) => {
+    const next = { ...s, ...patch };
+    setS(next);
+    window.clearTimeout(timer.current);
+    if (immediate) onChange(next);
+    else timer.current = window.setTimeout(() => onChange(next), 450);
+  };
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <aside className="sheet" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
+        <header className="sheet-head">
+          <h2>Settings</h2>
+          <button ref={closeRef} className="icon" onClick={onClose} aria-label="Close settings">
+            <X />
+          </button>
+        </header>
+
+        <div className="sheet-body">
+          <section>
+            <h3>Your context</h3>
+            <label className="field">
+              <span>About you and this call</span>
+              <textarea
+                rows={6}
+                value={s.context}
+                placeholder="Who you are, what you sell or build, goals for this call, facts you want Cue to use."
+                onChange={(e) => update({ context: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>Names and terms to spell correctly</span>
+              <input value={s.keyTerms} placeholder="Comma-separated" onChange={(e) => update({ keyTerms: e.target.value })} />
+            </label>
+          </section>
+
+          <section>
+            <h3>Answers</h3>
+            <ModePicker value={s.mode} onChange={(mode) => update({ mode }, true)} />
+            <div className="segmented two" role="radiogroup" aria-label="Answer length">
+              {(["short", "detailed"] as const).map((len) => (
+                <button key={len} role="radio" aria-checked={s.answerLength === len} className={s.answerLength === len ? "on" : ""} onClick={() => update({ answerLength: len }, true)}>
+                  {len === "short" ? "Short" : "Detailed"}
+                </button>
+              ))}
+            </div>
+            <Toggle
+              label="Suggest replies automatically"
+              hint="When the other side asks a question. Off: use Answer now."
+              checked={s.autoAnswer}
+              onChange={(autoAnswer) => update({ autoAnswer }, true)}
+            />
+          </section>
+
+          <section>
+            <h3>Speech</h3>
+            <label className="field">
+              <span>Language</span>
+              <select value={s.language} onChange={(e) => update({ language: e.target.value }, true)}>
+                {LANGUAGES.map(([code, name]) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </section>
+
+          <section>
+            <h3>AI model</h3>
+            <label className="field">
+              <span>Model</span>
+              <select value={s.model} onChange={(e) => update({ model: e.target.value }, true)}>
+                {boot.models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Toggle
+              label="Turbo"
+              hint="Up to 2.5× faster answers on Opus 5.5. Costs twice as much per answer."
+              checked={s.turbo}
+              onChange={(turbo) => update({ turbo }, true)}
+            />
+          </section>
+
+          <section>
+            <h3>Window</h3>
+            <Toggle label="Keep Cue on top" checked={s.alwaysOnTop} onChange={(alwaysOnTop) => update({ alwaysOnTop }, true)} />
+            <dl className="shortcuts">
+              <dt>Answer now</dt>
+              <dd>
+                <kbd>{boot.shortcuts.answer}</kbd>
+              </dd>
+              <dt>Ask about screen</dt>
+              <dd>
+                <kbd>{boot.shortcuts.screen}</kbd>
+              </dd>
+              <dt>Show / hide Cue</dt>
+              <dd>
+                <kbd>{boot.shortcuts.toggle}</kbd>
+              </dd>
+            </dl>
+          </section>
+
+          <section>
+            <h3>API keys</h3>
+            <div className="stack">
+              <KeyField provider="deepgram" saved={boot.hasDeepgramKey} onSaved={async (w) => { if (w) onWarning(w); await onKeysChanged(); }} />
+              <KeyField provider="anthropic" saved={boot.hasAnthropicKey} onSaved={async (w) => { if (w) onWarning(w); await onKeysChanged(); }} />
+            </div>
+          </section>
+
+          <p className="fineprint">
+            During a call, audio streams to Deepgram for transcription and text goes to Anthropic for answers. Screenshots are
+            only taken when you ask. Transcripts and notes are saved on this computer. Cue {boot.version}
+          </p>
+        </div>
+      </aside>
+    </div>
+  );
+}

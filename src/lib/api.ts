@@ -1,0 +1,69 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { createMockBackend } from "./mock";
+import type { Bootstrap, Provider, Settings, UiEvent } from "./types";
+
+export interface Backend {
+  bootstrap(): Promise<Bootstrap>;
+  saveSettings(settings: Settings): Promise<Settings>;
+  /** Validates and stores the key. Resolves to an optional warning. */
+  saveKey(provider: Provider, key: string): Promise<string | null>;
+  startSession(): Promise<void>;
+  stopSession(): Promise<void>;
+  answerNow(): Promise<void>;
+  explainScreen(): Promise<void>;
+  ask(text: string, withScreen: boolean): Promise<void>;
+  cancelAnswer(): Promise<void>;
+  setMuted(muted: boolean): Promise<void>;
+  generateNotes(): Promise<void>;
+  setAlwaysOnTop(on: boolean): Promise<void>;
+  onEvent(cb: (ev: UiEvent) => void): Promise<() => void>;
+}
+
+function tauriBackend(): Backend {
+  return {
+    bootstrap: () => invoke<Bootstrap>("bootstrap"),
+    saveSettings: (settings) => invoke<Settings>("save_settings", { settings }),
+    saveKey: (provider, key) => invoke<string | null>("save_key", { provider, key }),
+    startSession: () => invoke("start_session"),
+    stopSession: () => invoke("stop_session"),
+    answerNow: () => invoke("answer_now"),
+    explainScreen: () => invoke("explain_screen"),
+    ask: (text, withScreen) => invoke("ask", { text, withScreen }),
+    cancelAnswer: () => invoke("cancel_answer"),
+    setMuted: (muted) => invoke("set_muted", { muted }),
+    generateNotes: () => invoke("generate_notes"),
+    setAlwaysOnTop: (on) => getCurrentWindow().setAlwaysOnTop(on),
+    onEvent: (cb) => listen<UiEvent>("cue", (e) => cb(e.payload)),
+  };
+}
+
+export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+/** In a plain browser (design work, screenshots) a scripted demo backend stands in. */
+export const backend: Backend = isTauri ? tauriBackend() : createMockBackend();
+
+// Audio levels arrive ~8×/s; keep them out of React state so the app doesn't re-render.
+type LevelListener = (them: number, you: number) => void;
+const levelListeners = new Set<LevelListener>();
+export function onLevels(cb: LevelListener): () => void {
+  levelListeners.add(cb);
+  return () => levelListeners.delete(cb);
+}
+export function publishLevels(them: number, you: number) {
+  levelListeners.forEach((l) => l(them, you));
+}
+
+/** Opens a provider console in the default browser (allow-listed in capabilities). */
+export async function openExternal(url: string) {
+  if (isTauri) await openUrl(url);
+  else window.open(url, "_blank", "noopener");
+}
+
+export function errorText(e: unknown): string {
+  if (typeof e === "string") return e;
+  if (e instanceof Error) return e.message;
+  return "Something went wrong.";
+}
