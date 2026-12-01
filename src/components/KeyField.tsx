@@ -4,6 +4,13 @@ import type { Provider } from "../lib/types";
 import { Check } from "./icons";
 
 const INFO: Record<Provider, { name: string; role: string; url: string; host: string; placeholder: string }> = {
+  openai: {
+    name: "OpenAI",
+    role: "Writes your answers with GPT",
+    url: "https://platform.openai.com/api-keys",
+    host: "platform.openai.com",
+    placeholder: "sk-…",
+  },
   anthropic: {
     name: "Anthropic",
     role: "Writes your answers with Claude",
@@ -102,7 +109,7 @@ export function KeyField({
         </button>
       )}
       {error && <p className="field-error">{error}</p>}
-      {editing && !error && <p className="field-hint">Stored in your system keychain. Get one free at {info.host}.</p>}
+      {editing && !error && <p className="field-hint">Stored in your system keychain. Create one at {info.host}.</p>}
     </div>
   );
 }

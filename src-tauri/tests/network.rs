@@ -304,3 +304,110 @@ async fn deepgram_bad_key_fails_fast_with_clear_message() {
         other => panic!("{other:?}"),
     }
 }
+
+// ----- OpenAI -----------------------------------------------------------------
+
+use narenai_lib::openai::OpenAi;
+
+fn openai_opts(model: &str) -> RequestOptions {
+    RequestOptions {
+        model: model.into(),
+        effort: "low",
+        turbo: false,
+        max_tokens: 16000,
+    }
+}
+
+const OPENAI_HAPPY: &[&str] = &[
+    r#"{"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}],"usage":null}"#,
+    r#"{"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"We can ship "},"finish_reason":null}],"usage":null}"#,
+    r#"{"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"by Friday."},"finish_reason":null}],"usage":null}"#,
+    r#"{"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":null}"#,
+    r#"{"id":"c1","object":"chat.completion.chunk","choices":[],"usage":{"prompt_tokens":1500,"completion_tokens":9,"prompt_tokens_details":{"cached_tokens":1280}}}"#,
+    "[DONE]",
+];
+
+#[tokio::test]
+async fn openai_streams_text_and_sends_expected_request() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1/chat/completions", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let (mut sock, _) = listener.accept().await.unwrap();
+        let req = read_request(&mut sock).await;
+        respond(&mut sock, "200 OK", &sse(OPENAI_HAPPY), true).await;
+        req
+    });
+
+    let mut deltas = Vec::new();
+    let out = OpenAi::new(http(), "sk-test".into())
+        .with_url(url)
+        .stream(&openai_opts("gpt-6.1-terra"), &prompt(), true, |t| deltas.push(t.to_string()))
+        .await
+        .expect("stream ok");
+    assert_eq!(out.text, "We can ship by Friday.");
+    assert_eq!(deltas, vec!["We can ship ", "by Friday."]);
+    assert_eq!(out.stop_reason.as_deref(), Some("stop"));
+    assert_eq!(out.cache_read_tokens, 1280);
+
+    let req = server.await.unwrap();
+    let lower = req.to_lowercase();
+    assert!(lower.starts_with("post /v1/chat/completions"));
+    assert!(lower.contains("authorization: bearer sk-test"));
+    assert!(req.contains(r#""model":"gpt-6.1-terra""#));
+    assert!(req.contains(r#""reasoning_effort":"none""#));
+    assert!(req.contains(r#""role":"developer""#));
+    assert!(req.contains(r#""stream":true"#));
+}
+
+#[tokio::test]
+async fn openai_drops_unsupported_reasoning_effort_and_retries() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1/chat/completions", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let (mut s1, _) = listener.accept().await.unwrap();
+        let first = read_request(&mut s1).await;
+        respond(
+            &mut s1,
+            "400 Bad Request",
+            r#"{"error":{"message":"Unsupported value: 'reasoning_effort' does not support 'low' with this model.","type":"invalid_request_error","param":"reasoning_effort"}}"#,
+            false,
+        )
+        .await;
+        let (mut s2, _) = listener.accept().await.unwrap();
+        let second = read_request(&mut s2).await;
+        respond(&mut s2, "200 OK", &sse(OPENAI_HAPPY), true).await;
+        (first, second)
+    });
+    let out = OpenAi::new(http(), "k".into())
+        .with_url(url)
+        .stream(&openai_opts("gpt-7-future"), &prompt(), true, |_| {})
+        .await
+        .expect("falls back to the model's default effort");
+    assert_eq!(out.text, "We can ship by Friday.");
+    let (first, second) = server.await.unwrap();
+    assert!(first.contains("reasoning_effort"));
+    assert!(!second.contains("reasoning_effort"));
+}
+
+#[tokio::test]
+async fn openai_out_of_credit_is_explained() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1/chat/completions", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (mut sock, _) = listener.accept().await.unwrap();
+        read_request(&mut sock).await;
+        respond(
+            &mut sock,
+            "429 Too Many Requests",
+            r#"{"error":{"message":"You exceeded your current quota","type":"insufficient_quota","code":"insufficient_quota"}}"#,
+            false,
+        )
+        .await;
+    });
+    let err = OpenAi::new(http(), "k".into())
+        .with_url(url)
+        .stream(&openai_opts("gpt-6.1-terra"), &prompt(), true, |_| {})
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("out of credit"), "{err}");
+}

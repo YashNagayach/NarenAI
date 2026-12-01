@@ -72,7 +72,7 @@ impl Settings {
 
     /// Clamp anything a hand-edited file could break.
     pub fn sanitized(mut self) -> Self {
-        if !crate::llm::MODELS.iter().any(|(id, _)| *id == self.model) {
+        if !crate::llm::MODELS.iter().any(|m| m.id == self.model) {
             self.model = crate::llm::DEFAULT_MODEL.into();
         }
         if self.language.trim().is_empty() {

@@ -42,12 +42,12 @@ export function createMockBackend(): Backend {
     answerLength: "short",
     autoAnswer: true,
     language: "en",
-    model: "claude-opus-5-5",
+    model: "gpt-6.1-terra",
     turbo: false,
     alwaysOnTop: true,
     onboarded: demo !== "onboarding",
   };
-  let hasKeys = demo !== "onboarding";
+  const keys = { deepgram: demo !== "onboarding", openai: demo !== "onboarding", anthropic: false };
 
   const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
 
@@ -120,26 +120,37 @@ export function createMockBackend(): Backend {
 
   const bootstrap: Bootstrap = {
     settings,
-    hasAnthropicKey: hasKeys,
-    hasDeepgramKey: hasKeys,
+    hasAnthropicKey: keys.anthropic,
+    hasOpenaiKey: keys.openai,
+    hasDeepgramKey: keys.deepgram,
     live: false,
     platform: navigator.platform.toLowerCase().includes("mac") ? "macos" : "windows",
     version: "0.1.0",
     models: [
-      { id: "claude-opus-5-5", label: "Claude Opus 5.5 — best answers" },
-      { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — balanced" },
-      { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — fastest, lowest cost" },
+      { id: "gpt-6.1-terra", label: "GPT-6.1 Terra — fast, recommended for live calls", provider: "openai" },
+      { id: "gpt-6-luna", label: "GPT-6 Luna — fastest, lowest cost", provider: "openai" },
+      { id: "gpt-6.2-sol", label: "GPT-6.2 Sol — smarter, a little slower", provider: "openai" },
+      { id: "gpt-6.2-astra", label: "GPT-6.2 Astra — most capable, slowest", provider: "openai" },
+      { id: "claude-opus-5-5", label: "Claude Opus 5.5 — best answers", provider: "anthropic" },
+      { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — balanced", provider: "anthropic" },
+      { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — fastest, lowest cost", provider: "anthropic" },
     ],
     shortcuts: { answer: "⌘⇧↩", screen: "⌥⌘↩", toggle: "⌘⇧Space" },
   };
 
   return {
-    bootstrap: async () => ({ ...bootstrap, settings, hasAnthropicKey: hasKeys, hasDeepgramKey: hasKeys }),
+    bootstrap: async () => ({
+      ...bootstrap,
+      settings,
+      hasAnthropicKey: keys.anthropic,
+      hasOpenaiKey: keys.openai,
+      hasDeepgramKey: keys.deepgram,
+    }),
     saveSettings: async (s) => (settings = s),
-    saveKey: async (_p, key) => {
+    saveKey: async (p, key) => {
       await new Promise((r) => setTimeout(r, 500));
       if (key.trim().length < 8) throw "That key wasn't accepted. Copy it again from the provider's console.";
-      hasKeys = true;
+      keys[p] = true;
       return null;
     },
     startSession: start,

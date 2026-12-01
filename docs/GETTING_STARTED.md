@@ -24,9 +24,12 @@ NarenAI uses two online services. You create a free account with each and copy a
    - Go to **console.deepgram.com**, sign up, and open **API Keys**.
    - Click **Create a New API Key**, give it any name, and copy it.
    - New accounts get free credit, which is plenty for testing.
-2. **Anthropic** (writes the answers, using Claude)
-   - Go to **console.anthropic.com**, sign up, open **Settings → Billing**, and add a small amount of credit (a few dollars is plenty for testing).
-   - Open **Settings → API Keys → Create Key**, and copy it. It starts with `sk-ant-`.
+2. **OpenAI** (writes the answers, using GPT)
+   - Go to **platform.openai.com** and sign up (this is separate from a ChatGPT subscription; ChatGPT Plus doesn't include API use).
+   - Open **Settings → Billing** and add a small amount of credit. A few dollars is plenty for testing: with the default model (GPT-6.1 Terra) one answer typically costs well under one cent.
+   - Open **API keys** (platform.openai.com/api-keys), click **Create new secret key**, give it a name such as "NarenAI", and copy it. It starts with `sk-`. OpenAI shows it only once, so paste it somewhere safe right away.
+
+   *Prefer Claude?* NarenAI also works with **Anthropic** instead of OpenAI: create a key at **console.anthropic.com** (Settings → Billing, then API Keys). You only need one of the two.
 
 Keep both somewhere safe for a few minutes (a note is fine), and don't share them with anyone. NarenAI stores them in your computer's keychain once you paste them in.
 
@@ -60,7 +63,7 @@ If there's no release yet, open the **Actions** tab. If no **Release** run is li
 3. Finish the installer. NarenAI appears in the Start menu.
 
 ### 3. Set up NarenAI (one time)
-1. **Get started**, then paste your **Deepgram** key and click **Connect**. Do the same for **Anthropic**. Both should turn green with ✓ Connected.
+1. **Get started**, then paste your **Deepgram** key and click **Connect**. Under *Who should write your answers?* leave **OpenAI** selected, paste your OpenAI key and click **Connect**. Both should turn green with ✓ Connected.
 2. Optionally write two or three lines about yourself (for example: "I'm Yash, a product manager at X. Today I'm presenting our roadmap.").
 3. Click **Finish setup**.
 
@@ -104,8 +107,9 @@ Screenshots of anything odd help a lot.
 | "NarenAI can't hear your meeting audio" (Mac) | System Settings → Privacy & Security → **Screen & System Audio Recording**: turn on NarenAI, then quit and reopen NarenAI. Hearing the other side needs **macOS 14.6 or newer**. |
 | No **You** transcript | Check the microphone permission (Mac), or Windows Settings → Privacy & security → Microphone → *Let desktop apps access your microphone*. |
 | **Them** works only with speakers, not headphones | NarenAI records your computer's default output. Make the headphones the default output device before you press Start. |
-| "Deepgram rejected your API key" / "Claude rejected your API key" | Settings (gear icon) → API keys → **Replace key**, then paste it again. Make sure there are no spaces. |
-| "out of credit" / "Rate limit" | Add credit in that provider's console, or wait a minute. |
+| "Deepgram rejected your API key" / "OpenAI rejected your API key" | Settings (gear icon) → API keys → **Replace key**, then paste it again. Make sure there are no spaces. |
+| "Your OpenAI account is out of credit" / "Rate limit" | Add credit at platform.openai.com → Billing (or the other provider's console), or wait a minute. New OpenAI accounts can have low rate limits for the first few days. |
+| "This model isn't available on your OpenAI account" | Settings → *AI for answers* → pick another model. |
 | Shortcuts do nothing | Another app may already use that key combination. Use the buttons in the window instead, and tell me so we can make shortcuts configurable. |
 | The window covers something | Drag it by its top bar. The pin icon switches "always on top" on and off. |
 

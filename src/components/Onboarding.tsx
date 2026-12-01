@@ -1,7 +1,9 @@
 import { useState } from "react";
-import type { Bootstrap, Settings } from "../lib/types";
+import { defaultModel, hasAiKey, providerOf } from "../lib/providers";
+import type { AiProvider, Bootstrap, Settings } from "../lib/types";
 import { KeyField } from "./KeyField";
 import { ModePicker } from "./ModePicker";
+import { ProviderPicker } from "./ProviderPicker";
 import { Bolt, Mic, Notes } from "./icons";
 
 export function Onboarding({
@@ -15,9 +17,13 @@ export function Onboarding({
   onDone: (s: Settings) => Promise<void>;
   onWarning: (msg: string) => void;
 }) {
-  const hasKeys = boot.hasAnthropicKey && boot.hasDeepgramKey;
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Settings>(boot.settings);
+  const ai: AiProvider = providerOf(draft.model);
+  const hasKeys = boot.hasDeepgramKey && hasAiKey(boot, ai);
+  const chooseAi = (p: AiProvider) => {
+    if (p !== ai) setDraft({ ...draft, model: defaultModel(boot, p) });
+  };
   const [saving, setSaving] = useState(false);
 
   const keySaved = async (warning: string | null) => {
@@ -55,7 +61,7 @@ export function Onboarding({
             Get started
           </button>
           <p className="fineprint">
-            Audio goes to Deepgram for transcription and text to Anthropic for answers. Transcripts stay on this computer.
+            Audio goes to Deepgram for transcription and text to your chosen AI (OpenAI or Anthropic) for answers. Transcripts stay on this computer.
           </p>
         </section>
       )}
@@ -63,10 +69,14 @@ export function Onboarding({
       {step === 1 && (
         <section className="ob-step">
           <h1>Connect your AI</h1>
-          <p className="lede">NarenAI uses your own API keys, so you pay providers directly and nothing is resold.</p>
+          <p className="lede">NarenAI uses your own API keys, so you pay providers directly and nothing is resold. You need two: one for transcription and one for answers.</p>
           <div className="stack">
             <KeyField provider="deepgram" saved={boot.hasDeepgramKey} onSaved={keySaved} />
-            <KeyField provider="anthropic" saved={boot.hasAnthropicKey} onSaved={keySaved} />
+            <div className="field ob-ai">
+              <span>Who should write your answers?</span>
+              <ProviderPicker value={ai} onChange={chooseAi} />
+            </div>
+            <KeyField key={ai} provider={ai} saved={hasAiKey(boot, ai)} onSaved={keySaved} />
           </div>
           <div className="ob-actions">
             <button className="ghost" onClick={() => setStep(0)}>

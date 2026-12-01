@@ -80,7 +80,8 @@ export default function App() {
   if (loadError) return <div className="fatal">NarenAI couldn't start: {loadError}</div>;
   if (!boot) return <div className="boot" aria-busy />;
 
-  const needsSetup = !boot.settings.onboarded || !boot.hasAnthropicKey || !boot.hasDeepgramKey;
+  const needsSetup =
+    !boot.settings.onboarded || !boot.hasDeepgramKey || !(boot.hasOpenaiKey || boot.hasAnthropicKey);
   const mac = boot.platform === "macos";
 
   return (

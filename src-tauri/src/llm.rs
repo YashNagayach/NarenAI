@@ -15,14 +15,83 @@ use serde_json::{json, Value};
 pub const API_URL: &str = "https://api.anthropic.com/v1/messages";
 pub const API_VERSION: &str = "2026-10-21";
 pub const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
-pub const DEFAULT_MODEL: &str = "claude-opus-5-5";
+/// Default Claude model when Anthropic is the chosen provider.
+pub const CLAUDE_DEFAULT: &str = "claude-opus-5-5";
+/// App-wide default: OpenAI's fast model.
+pub const DEFAULT_MODEL: &str = crate::openai::DEFAULT_MODEL;
 
-/// Models offered in Settings. Opus 5.5 is the default.
-pub const MODELS: &[(&str, &str)] = &[
-    ("claude-opus-5-5", "Claude Opus 5.5 — best answers"),
-    ("claude-sonnet-5-5", "Claude Sonnet 5.5 — balanced"),
-    ("claude-haiku-5-5", "Claude Haiku 5.5 — fastest, lowest cost"),
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AiProvider {
+    OpenAi,
+    Anthropic,
+}
+
+impl AiProvider {
+    pub fn for_model(model: &str) -> Self {
+        if model.starts_with("claude") {
+            AiProvider::Anthropic
+        } else {
+            AiProvider::OpenAi
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            AiProvider::OpenAi => "OpenAI",
+            AiProvider::Anthropic => "Anthropic",
+        }
+    }
+}
+
+pub struct ModelInfo {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub provider: AiProvider,
+}
+
+/// Models offered in Settings, fastest-first within each provider.
+pub const MODELS: &[ModelInfo] = &[
+    ModelInfo { id: "gpt-6.1-terra", label: "GPT-6.1 Terra — fast, recommended for live calls", provider: AiProvider::OpenAi },
+    ModelInfo { id: "gpt-6-luna", label: "GPT-6 Luna — fastest, lowest cost", provider: AiProvider::OpenAi },
+    ModelInfo { id: "gpt-6.2-sol", label: "GPT-6.2 Sol — smarter, a little slower", provider: AiProvider::OpenAi },
+    ModelInfo { id: "gpt-6.2-astra", label: "GPT-6.2 Astra — most capable, slowest", provider: AiProvider::OpenAi },
+    ModelInfo { id: "claude-opus-5-5", label: "Claude Opus 5.5 — best answers", provider: AiProvider::Anthropic },
+    ModelInfo { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — balanced", provider: AiProvider::Anthropic },
+    ModelInfo { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — fastest, lowest cost", provider: AiProvider::Anthropic },
 ];
+
+/// One client for whichever provider the chosen model belongs to.
+pub enum Answerer {
+    Claude(Claude),
+    OpenAi(crate::openai::OpenAi),
+}
+
+impl Answerer {
+    pub fn new(http: reqwest::Client, model: &str, key: String) -> Self {
+        match AiProvider::for_model(model) {
+            AiProvider::Anthropic => Answerer::Claude(Claude::new(http, key)),
+            AiProvider::OpenAi => Answerer::OpenAi(crate::openai::OpenAi::new(http, key)),
+        }
+    }
+
+    /// `live` = a during-call answer (lowest latency); false = notes.
+    pub async fn stream<F>(&self, opts: &RequestOptions, prompt: &Prompt, live: bool, on_text: F) -> Result<Outcome, LlmError>
+    where
+        F: FnMut(&str) + Send,
+    {
+        match self {
+            Answerer::Claude(c) => c.stream(opts, prompt, on_text).await,
+            Answerer::OpenAi(o) => o.stream(opts, prompt, live, on_text).await,
+        }
+    }
+
+    /// Claude needs an explicit pre-warm; OpenAI caches the prefix on first use.
+    pub async fn prewarm(&self, opts: &RequestOptions, prompt: &Prompt) {
+        if let Answerer::Claude(c) = self {
+            c.prewarm(opts, prompt).await;
+        }
+    }
+}
 
 /// Server-side refusal fallbacks are available on these models.
 fn supports_fallbacks(model: &str) -> bool {
@@ -158,7 +227,7 @@ pub enum LlmError {
     BadRequest(String),
     #[error("{0}")]
     Network(String),
-    #[error("Claude declined to answer this one.")]
+    #[error("The AI declined to answer this one.")]
     Refused,
 }
 
@@ -381,7 +450,7 @@ mod tests {
 
     #[test]
     fn body_caches_context_and_streams() {
-        let b = build_body(&opts(DEFAULT_MODEL, false), &prompt(), true);
+        let b = build_body(&opts(CLAUDE_DEFAULT, false), &prompt(), true);
         assert_eq!(b["model"], "claude-opus-5-5");
         assert_eq!(b["stream"], true);
         assert_eq!(b["output_config"]["effort"], "low");
@@ -405,7 +474,7 @@ mod tests {
     fn image_comes_before_text() {
         let mut p = prompt();
         p.image_b64 = Some("AAAA".into());
-        let b = build_body(&opts(DEFAULT_MODEL, false), &p, true);
+        let b = build_body(&opts(CLAUDE_DEFAULT, false), &p, true);
         assert_eq!(b["messages"][0]["content"][0]["type"], "image");
         assert_eq!(b["messages"][0]["content"][1]["type"], "text");
     }

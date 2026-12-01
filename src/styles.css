@@ -1058,3 +1058,12 @@ main {
     transition: none !important;
   }
 }
+
+.seg-sub {
+  font-weight: 400;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.ob-ai {
+  margin: 4px 0 0;
+}

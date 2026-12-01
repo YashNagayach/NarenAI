@@ -2,7 +2,8 @@
 
 export type Mode = "general" | "sales" | "support" | "technical";
 export type AnswerLength = "short" | "detailed";
-export type Provider = "anthropic" | "deepgram";
+export type Provider = "anthropic" | "deepgram" | "openai";
+export type AiProvider = "openai" | "anthropic";
 export type SessionState = "idle" | "connecting" | "live" | "reconnecting" | "error";
 export type AnswerKind = "auto" | "manual" | "ask" | "screen";
 
@@ -22,6 +23,7 @@ export interface Settings {
 export interface ModelOption {
   id: string;
   label: string;
+  provider: AiProvider;
 }
 
 export interface Shortcuts {
@@ -33,6 +35,7 @@ export interface Shortcuts {
 export interface Bootstrap {
   settings: Settings;
   hasAnthropicKey: boolean;
+  hasOpenaiKey: boolean;
   hasDeepgramKey: boolean;
   live: boolean;
   platform: string;

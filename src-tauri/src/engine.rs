@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 
 use crate::audio::{self, mixer, mixer::Mixer, CaptureHandle, Source};
 use crate::detector::{is_question, similarity};
-use crate::llm::{Claude, Prompt, RequestOptions};
+use crate::llm::{AiProvider, Answerer, Prompt, RequestOptions};
 use crate::prompts;
 use crate::secrets::{Provider, Secrets};
 use crate::settings::{self, Settings};
@@ -185,9 +185,7 @@ impl Engine {
             .secrets
             .get(Provider::Deepgram)
             .ok_or("Add your Deepgram key in Settings to start listening.")?;
-        if !self.secrets.has(Provider::Anthropic) {
-            return Err("Add your Anthropic key in Settings to start listening.".into());
-        }
+        self.answer_key()?;
 
         let settings = {
             let mut st = self.state.lock();
@@ -423,8 +421,17 @@ impl Engine {
         }
     }
 
+    /// The API key for the AI provider of the selected model.
+    fn answer_key(&self) -> Result<String, String> {
+        let model = self.state.lock().settings.model.clone();
+        let ai = AiProvider::for_model(&model);
+        self.secrets
+            .get(Provider::for_ai(ai))
+            .ok_or_else(|| format!("Add your {} key in Settings to get answers.", ai.name()))
+    }
+
     fn prewarm(self: &Arc<Self>) {
-        let Some(key) = self.secrets.get(Provider::Anthropic) else { return };
+        let Ok(key) = self.answer_key() else { return };
         let settings = {
             let mut st = self.state.lock();
             st.last_llm = Instant::now();
@@ -438,7 +445,7 @@ impl Engine {
                 user_text: "(warm-up)".into(),
                 image_b64: None,
             };
-            Claude::new(http, key)
+            Answerer::new(http, &settings.model, key)
                 .prewarm(&Self::options(&settings, "low"), &prompt)
                 .await;
         });
@@ -484,12 +491,12 @@ impl Engine {
 
     fn fire(self: &Arc<Self>, kind: AnswerKind, question: String, with_screen: bool) {
         let trigger = Instant::now();
-        let Some(key) = self.secrets.get(Provider::Anthropic) else {
-            self.send(UiEvent::Notice {
-                level: "warn",
-                message: "Add your Anthropic key in Settings to get answers.".into(),
-            });
-            return;
+        let key = match self.answer_key() {
+            Ok(k) => k,
+            Err(message) => {
+                self.send(UiEvent::Notice { level: "warn", message });
+                return;
+            }
         };
         self.cancel_answer();
 
@@ -537,11 +544,11 @@ impl Engine {
                 user_text,
                 image_b64: image,
             };
-            let claude = Claude::new(this.http.clone(), key);
+            let answerer = Answerer::new(this.http.clone(), &settings.model, key);
             let mut first: Option<Duration> = None;
             let emit = this.emit.clone();
-            let result = claude
-                .stream(&Self::options(&settings, "low"), &prompt, |t| {
+            let result = answerer
+                .stream(&Self::options(&settings, "low"), &prompt, true, |t| {
                     if first.is_none() {
                         first = Some(trigger.elapsed());
                     }
@@ -575,9 +582,12 @@ impl Engine {
     // ----- notes -------------------------------------------------------------
 
     pub fn generate_notes(self: &Arc<Self>) {
-        let Some(key) = self.secrets.get(Provider::Anthropic) else {
-            self.send(UiEvent::NotesError { message: "Add your Anthropic key in Settings.".into() });
-            return;
+        let key = match self.answer_key() {
+            Ok(k) => k,
+            Err(message) => {
+                self.send(UiEvent::NotesError { message });
+                return;
+            }
         };
         let (settings, transcript_text) = {
             let mut st = self.state.lock();
@@ -601,8 +611,8 @@ impl Engine {
                 image_b64: None,
             };
             let emit = this.emit.clone();
-            let result = Claude::new(this.http.clone(), key)
-                .stream(&Self::options(&settings, "medium"), &prompt, |t| {
+            let result = Answerer::new(this.http.clone(), &settings.model, key)
+                .stream(&Self::options(&settings, "medium"), &prompt, false, |t| {
                     emit(UiEvent::NotesDelta { text: t.to_string() })
                 })
                 .await;

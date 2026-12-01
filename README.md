@@ -20,7 +20,9 @@ NarenAI listens to both sides of a meeting, transcribes them live, and suggests 
 
 1. **Connect your AI.** NarenAI uses your own keys. You pay providers directly, and keys are stored in Keychain / Credential Manager.
    - Deepgram (live transcription): console.deepgram.com
-   - Anthropic (answers, using Claude Opus 5.5 by default): console.anthropic.com
+   - **One** AI for answers, your choice:
+     - OpenAI (default; GPT-6.1 Terra, fast and low cost): platform.openai.com
+     - Anthropic (Claude Opus 5.5): console.anthropic.com
 2. **Tell NarenAI about you** (optional): a few lines about who you are and what the call is about, plus names NarenAI should spell right.
 3. **Start listening** when your call starts. Then use:
 
@@ -56,7 +58,8 @@ You can also type a question into *Ask NarenAI anything*, with your screen attac
 │ detector  question detection (conservative)                                         │
 │ engine    speculative answer after 450 ms of a stable interim question,             │
 │           confirmed or re-fired on end of speech; one active answer, cancellable    │
-│ llm       Claude Messages API over raw HTTP/SSE (no official Rust SDK): streaming,  │
+│ llm       Answerer: OpenAI Chat Completions or Claude Messages, raw HTTP/SSE:      │
+│           streaming,                                                                │
 │           cached system+context prefix, pre-warm (max_tokens: 0) at start and       │
 │           every 4.5 min, refusal fallbacks, one retry on transient errors           │
 │ screen    on-demand capture → ≤1568 px JPEG (only when you ask)                     │
@@ -71,7 +74,7 @@ Time-to-answer in this category is dominated by end-of-speech detection and the 
 |---|---|
 | Capture → STT | Resampled natively in the audio callback; 40 ms frames over a persistent WebSocket. No base64, no JS in the audio path. |
 | End of speech | 300 ms endpointing, with `UtteranceEnd` as a backstop. A question that stays stable for 450 ms is answered *before* endpointing fires, then kept if the final text matches (≥ 75% word overlap) or re-asked if it changed. |
-| First token | Effort `low` for live answers. The system prompt plus your context form a cached prefix that is pre-warmed at session start and kept warm, and HTTP connections are reused. Optional *Turbo* uses Claude fast mode (2× price). |
+| First token | Effort `low` for live answers. The system prompt plus your context form a cached prefix that is pre-warmed at session start and kept warm, and HTTP connections are reused. On OpenAI, live answers use `reasoning_effort: none` on Terra and Luna (`low` on Sol and Astra), and the instructions plus your context are sent as the opening `developer` messages so OpenAI's automatic prompt cache reuses them. Optional *Turbo* uses the provider's fast mode (about 2× price). |
 | Render | Text deltas stream straight into the card. Audio meters bypass React state, so the UI doesn't re-render 8 times a second. |
 
 ### Security
@@ -101,12 +104,12 @@ npm run dev              # UI only, in a browser, with a scripted demo backend
 Tests:
 
 ```bash
-npm run typecheck && npm test                          # frontend: store + markdown (13 tests)
-cd src-tauri && cargo test                             # Rust: 42 unit + 5 integration tests
+npm run typecheck && npm test                          # frontend: store, markdown, providers (16 tests)
+cd src-tauri && cargo test                             # Rust: 46 unit + 8 integration tests
 cargo clippy --all-targets -- -D warnings
 ```
 
-The integration tests (`src-tauri/tests/network.rs`) run the real Claude SSE client and the real Deepgram WebSocket client against local mock servers. They cover streaming, the request shape, retry on overload, auth and refusal errors, audio upload, the flush after `CloseStream`, and fail-fast on a bad key.
+The integration tests (`src-tauri/tests/network.rs`) run the real OpenAI and Claude streaming clients and the real Deepgram WebSocket client against local mock servers. They cover streaming, the request shape, retry on overload, auth and refusal errors, audio upload, the flush after `CloseStream`, and fail-fast on a bad key.
 
 ### Building installers
 `.github/workflows/ci.yml` tests on Linux, then builds:
@@ -128,11 +131,11 @@ What was verified while building this (on Linux):
 
 Not yet verified (needs real hardware and keys):
 - Live audio capture on macOS and Windows, including permission prompts and Core Audio tap behaviour.
-- A real call through Deepgram and Claude, and end-to-end latency numbers.
+- A real call through Deepgram and OpenAI or Claude, and end-to-end latency numbers.
 - Screen capture (`xcap`) and the signed and notarized builds.
 
 ## Roadmap
-1. **Hosted mode:** an optional NarenAI account so users don't need API keys. A small backend would mint short-lived Deepgram tokens and proxy Claude with usage metering.
+1. **Hosted mode:** an optional NarenAI account so users don't need API keys. A small backend would mint short-lived Deepgram tokens and proxy the AI provider with usage metering.
 2. **Auto-update** with signed updates (`tauri-plugin-updater`), staged rollouts and a soft minimum version.
 3. **macOS 13–14.5 system audio** through ScreenCaptureKit, and **per-app capture** (WASAPI process loopback) so NarenAI hears only the meeting app.
 4. **Echo cancellation** on the mic channel for people on speakers.

@@ -4,6 +4,7 @@ pub mod audio;
 pub mod detector;
 pub mod engine;
 pub mod llm;
+pub mod openai;
 pub mod prompts;
 pub mod screen;
 pub mod secrets;
@@ -29,6 +30,7 @@ type EngineState<'a> = State<'a, Arc<Engine>>;
 struct ModelOption {
     id: &'static str,
     label: &'static str,
+    provider: llm::AiProvider,
 }
 
 #[derive(Serialize)]
@@ -36,6 +38,7 @@ struct ModelOption {
 struct Bootstrap {
     settings: Settings,
     has_anthropic_key: bool,
+    has_openai_key: bool,
     has_deepgram_key: bool,
     live: bool,
     platform: &'static str,
@@ -65,13 +68,18 @@ fn bootstrap(engine: EngineState<'_>) -> Bootstrap {
     Bootstrap {
         settings: engine.settings(),
         has_anthropic_key: engine.secrets.has(Provider::Anthropic),
+        has_openai_key: engine.secrets.has(Provider::OpenAi),
         has_deepgram_key: engine.secrets.has(Provider::Deepgram),
         live: engine.is_live(),
         platform: std::env::consts::OS,
         version: env!("CARGO_PKG_VERSION"),
         models: llm::MODELS
             .iter()
-            .map(|(id, label)| ModelOption { id, label })
+            .map(|m| ModelOption {
+                id: m.id,
+                label: m.label,
+                provider: m.provider,
+            })
             .collect(),
         shortcuts: shortcut_labels(),
     }
@@ -92,6 +100,7 @@ async fn save_key(engine: EngineState<'_>, provider: Provider, key: String) -> R
     }
     match provider {
         Provider::Anthropic => llm::validate_key(engine.http(), &key).await?,
+        Provider::OpenAi => openai::validate_key(engine.http(), &key).await?,
         Provider::Deepgram => stt::validate_key(engine.http(), &key).await?,
     }
     Ok(engine.secrets.set(provider, &key))

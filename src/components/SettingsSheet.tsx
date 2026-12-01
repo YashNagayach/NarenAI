@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { defaultModel, hasAiKey, providerName, providerOf } from "../lib/providers";
 import type { Bootstrap, Settings } from "../lib/types";
 import { KeyField } from "./KeyField";
 import { ModePicker } from "./ModePicker";
+import { ProviderPicker } from "./ProviderPicker";
 import { X } from "./icons";
 
 const LANGUAGES: Array<[string, string]> = [
@@ -42,6 +44,11 @@ export function SettingsSheet({
   onWarning: (m: string) => void;
 }) {
   const [s, setS] = useState(boot.settings);
+  const ai = providerOf(s.model);
+  const keySaved = async (w: string | null) => {
+    if (w) onWarning(w);
+    await onKeysChanged();
+  };
   const timer = useRef<number | undefined>(undefined);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -122,11 +129,15 @@ export function SettingsSheet({
           </section>
 
           <section>
-            <h3>AI model</h3>
-            <label className="field">
+            <h3>AI for answers</h3>
+            <ProviderPicker value={ai} onChange={(p) => p !== ai && update({ model: defaultModel(boot, p) }, true)} />
+            {!hasAiKey(boot, ai) && (
+              <p className="field-error">Add your {providerName(ai)} key under API keys below to get answers.</p>
+            )}
+            <label className="field" style={{ marginTop: 12 }}>
               <span>Model</span>
               <select value={s.model} onChange={(e) => update({ model: e.target.value }, true)}>
-                {boot.models.map((m) => (
+                {boot.models.filter((m) => m.provider === ai).map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label}
                   </option>
@@ -135,7 +146,7 @@ export function SettingsSheet({
             </label>
             <Toggle
               label="Turbo"
-              hint="Up to 2.5× faster answers on Opus 5.5. Costs twice as much per answer."
+              hint="Faster answers using the provider's fast mode. Costs about twice as much per answer."
               checked={s.turbo}
               onChange={(turbo) => update({ turbo }, true)}
             />
@@ -163,13 +174,13 @@ export function SettingsSheet({
           <section>
             <h3>API keys</h3>
             <div className="stack">
-              <KeyField provider="deepgram" saved={boot.hasDeepgramKey} onSaved={async (w) => { if (w) onWarning(w); await onKeysChanged(); }} />
-              <KeyField provider="anthropic" saved={boot.hasAnthropicKey} onSaved={async (w) => { if (w) onWarning(w); await onKeysChanged(); }} />
+              <KeyField provider="deepgram" saved={boot.hasDeepgramKey} onSaved={keySaved} />
+              <KeyField key={ai} provider={ai} saved={hasAiKey(boot, ai)} onSaved={keySaved} />
             </div>
           </section>
 
           <p className="fineprint">
-            During a call, audio streams to Deepgram for transcription and text goes to Anthropic for answers. Screenshots are
+            During a call, audio streams to Deepgram for transcription and text goes to {providerName(ai)} for answers. Screenshots are
             only taken when you ask. Transcripts and notes are saved on this computer. NarenAI {boot.version}
           </p>
         </div>

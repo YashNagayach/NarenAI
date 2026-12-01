@@ -11,7 +11,8 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         { "url": "https://console.anthropic.com/*" },
-        { "url": "https://console.deepgram.com/*" }
+        { "url": "https://console.deepgram.com/*" },
+        { "url": "https://platform.openai.com/*" }
       ]
     }
   ]

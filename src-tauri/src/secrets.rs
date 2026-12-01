@@ -12,13 +12,23 @@ const SERVICE: &str = "app.narenai.desktop";
 pub enum Provider {
     Anthropic,
     Deepgram,
+    OpenAi,
 }
 
 impl Provider {
+    /// The key needed to answer with this AI provider.
+    pub fn for_ai(ai: crate::llm::AiProvider) -> Self {
+        match ai {
+            crate::llm::AiProvider::Anthropic => Provider::Anthropic,
+            crate::llm::AiProvider::OpenAi => Provider::OpenAi,
+        }
+    }
+
     fn account(self) -> &'static str {
         match self {
             Provider::Anthropic => "anthropic-api-key",
             Provider::Deepgram => "deepgram-api-key",
+            Provider::OpenAi => "openai-api-key",
         }
     }
 }
