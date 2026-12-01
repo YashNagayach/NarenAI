@@ -1,0 +1,194 @@
+# Testing Cue: a beginner's guide
+
+You don't need to know Rust, React or Tauri to test Cue. There are three ways to try it, from easiest to most technical:
+
+| Option | What you get | Time | Needs |
+|---|---|---|---|
+| **A. Install the app** (recommended) | The real app on your Mac or PC | ~15 min | A GitHub login, two API keys |
+| **B. Look at the screens in a browser** | The interface with a fake, scripted call | ~10 min | Node.js |
+| **C. Run from the source code** | The real app, and you can change the code | ~45 min first time | Node.js, Rust and build tools |
+
+> **What's what, in one line each**
+> **Rust** is the language of Cue's "engine": audio capture, transcription and talking to the AI.
+> **React** is the library the window's screens are built with.
+> **Tauri** wraps the two into one small desktop app.
+> **GitHub Actions** is GitHub's build service; it builds the installers for you, so you don't have to.
+
+---
+
+## Before you start: get your two API keys
+
+Cue uses two online services. You create a free account with each and copy a "key" (a long password that lets Cue use your account).
+
+1. **Deepgram** (turns speech into text)
+   - Go to **console.deepgram.com**, sign up, and open **API Keys**.
+   - Click **Create a New API Key**, give it any name, and copy it.
+   - New accounts get free credit, which is plenty for testing.
+2. **Anthropic** (writes the answers, using Claude)
+   - Go to **console.anthropic.com**, sign up, open **Settings → Billing**, and add a small amount of credit (a few dollars is plenty for testing).
+   - Open **Settings → API Keys → Create Key**, and copy it. It starts with `sk-ant-`.
+
+Keep both somewhere safe for a few minutes (a note is fine), and don't share them with anyone. Cue stores them in your computer's keychain once you paste them in.
+
+---
+
+## Option A: install the app (recommended)
+
+### 1. Download the installer
+1. Open your repository on GitHub, then click **Releases** on the right-hand side.
+2. Open the newest **Cue … (test build)** release and download the file for your computer:
+   - **Mac:** `Cue_…_universal.dmg`
+   - **Windows:** `Cue_…_x64-setup.exe`. Use `arm64-setup.exe` only on Arm laptops such as Snapdragon models.
+
+If there's no release yet, check the **Actions** tab. The **Release** build takes about 15–25 minutes; wait for the green tick.
+
+### 2. Install it
+
+**Mac**
+1. Double-click the `.dmg`, then drag **Cue** into **Applications**.
+2. Open Cue from Applications. Because this test build isn't notarized by Apple yet, macOS will refuse the first time ("Cue can't be opened…"). That's expected.
+3. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the message about Cue. Confirm with your password.
+4. If macOS instead says the app "is damaged", open the **Terminal** app, paste this line and press Enter, then open Cue again:
+   ```
+   xattr -dr com.apple.quarantine /Applications/Cue.app
+   ```
+
+**Windows**
+1. Double-click the `.exe`.
+2. Windows SmartScreen may show "Windows protected your PC", because the test build isn't code-signed yet. Click **More info → Run anyway**.
+3. Finish the installer. Cue appears in the Start menu.
+
+### 3. Set up Cue (one time)
+1. **Get started**, then paste your **Deepgram** key and click **Connect**. Do the same for **Anthropic**. Both should turn green with ✓ Connected.
+2. Optionally write two or three lines about yourself (for example: "I'm Yash, a product manager at X. Today I'm presenting our roadmap.").
+3. Click **Finish setup**.
+
+### 4. Run a test call (no meeting needed)
+1. Put on **headphones** for the cleanest transcript. Speakers work too.
+2. Open a video in your browser where people ask questions, such as a podcast interview or a mock interview on YouTube. This plays the role of the other side ("Them").
+3. In Cue, press **Start listening**.
+   - **Mac, first time only:** allow **Microphone** and **System Audio Recording** when asked. If you missed the prompts, go to System Settings → Privacy & Security, turn Cue on in both lists, and then quit and reopen Cue.
+4. Play the video. You should see:
+   - The **Them** and **You** level bars moving.
+   - Lines appearing in the transcript, tagged **THEM** (the video) and **YOU** (your voice).
+   - When the video asks a question, a **Suggested reply** card that streams in, with "First words in X s" underneath.
+5. Try the other features:
+   - **Answer now:** ⌘⇧↩ on Mac, Ctrl+Shift+Enter on Windows.
+   - **Screen:** asks about what's on your screen. On Mac it will ask for Screen Recording permission the first time.
+   - Type a question into **Ask Cue anything…** and press Enter.
+6. Press **End**, then **Write notes**. Check that the summary and action items make sense.
+
+### 5. Tell me what you saw
+Copy this checklist into a message and fill it in:
+
+```
+Computer: (e.g. MacBook Air M2, macOS 15 / Windows 11 laptop)
+Setup and keys worked:            yes / no (error message: …)
+"Them" transcript appeared:       yes / no
+"You" transcript appeared:        yes / no
+Suggested reply appeared by itself: yes / no
+"First words in … s" numbers:     …, …, …
+Answer now shortcut worked:       yes / no
+Screen question worked:           yes / no
+Notes after End worked:           yes / no
+Anything confusing or slow:       …
+```
+
+Screenshots of anything odd help a lot.
+
+### Common problems
+
+| What you see | What to do |
+|---|---|
+| "Cue can't hear your meeting audio" (Mac) | System Settings → Privacy & Security → **Screen & System Audio Recording**: turn on Cue, then quit and reopen Cue. Hearing the other side needs **macOS 14.6 or newer**. |
+| No **You** transcript | Check the microphone permission (Mac), or Windows Settings → Privacy & security → Microphone → *Let desktop apps access your microphone*. |
+| **Them** works only with speakers, not headphones | Cue records your computer's default output. Make the headphones the default output device before you press Start. |
+| "Deepgram rejected your API key" / "Claude rejected your API key" | Settings (gear icon) → API keys → **Replace key**, then paste it again. Make sure there are no spaces. |
+| "out of credit" / "Rate limit" | Add credit in that provider's console, or wait a minute. |
+| Shortcuts do nothing | Another app may already use that key combination. Use the buttons in the window instead, and tell me so we can make shortcuts configurable. |
+| The window covers something | Drag it by its top bar. The pin icon switches "always on top" on and off. |
+
+---
+
+## Option B: see the screens in a browser (no keys needed)
+
+This shows every screen with a fake, scripted call. It's good for judging the look and feel.
+
+1. Install **Node.js** (the "LTS" version) from **nodejs.org** and run the installer.
+2. Download the code: on GitHub click **Code → Download ZIP**, then unzip it.
+3. Open a terminal **in that folder**:
+   - **Mac:** open the **Terminal** app, type `cd ` (with a space), drag the unzipped folder onto the window, and press Enter.
+   - **Windows:** open the folder in File Explorer, click the address bar, type `cmd`, and press Enter.
+4. Run these two commands (the first takes a minute):
+   ```
+   npm install
+   npm run dev
+   ```
+5. Open these in your browser:
+   - `http://localhost:1420/?demo=onboarding`: first-run setup
+   - `http://localhost:1420/?demo=idle`: the start screen
+   - `http://localhost:1420/?demo=live`: a live call with a suggested reply
+   - `http://localhost:1420/?demo=ended`: after the call, with notes
+
+   Make the browser window narrow (about 400 px) to match the app.
+6. Press **Ctrl+C** in the terminal to stop it.
+
+---
+
+## Option C: run the real app from source
+
+Use this when you want to change code and see it immediately.
+
+### One-time setup
+
+**Mac**
+1. Open Terminal and install Apple's developer tools: `xcode-select --install` (click Install, wait).
+2. Install **Node.js LTS** from nodejs.org.
+3. Install **Rust**: paste this into Terminal, press Enter, and accept the defaults:
+   ```
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+   ```
+   Then close and reopen Terminal.
+
+**Windows**
+1. Install **Microsoft C++ Build Tools** from visualstudio.microsoft.com/visual-cpp-build-tools. In the installer, tick **Desktop development with C++** and install.
+2. Install **Node.js LTS** from nodejs.org.
+3. Install **Rust** from **rustup.rs** (download `rustup-init.exe` and accept the defaults).
+4. Restart your computer.
+
+### Get the code and run it
+```
+git clone https://github.com/YashNagayach/cue.git
+cd cue
+npm install
+npm run tauri dev
+```
+The first run compiles everything and takes **5–10 minutes**; later runs take seconds. The Cue window opens by itself. Edit files in `src/` (screens) and the window updates live; edits in `src-tauri/` (engine) rebuild automatically.
+
+If `git` isn't installed, use **Code → Download ZIP** on GitHub instead of `git clone`.
+
+### Run the automated tests
+```
+npm test
+cd src-tauri
+cargo test
+```
+
+### Build your own installer
+```
+npm run tauri build
+```
+The installer appears in `src-tauri/target/release/bundle/` (`dmg/` on Mac, `nsis/` on Windows).
+
+---
+
+## Making a new test build later
+
+Every time you want fresh installers on the Releases page, create a new version tag. For example, from a terminal in the project folder:
+
+```
+git tag v0.1.1
+git push origin v0.1.1
+```
+
+GitHub then builds the Mac and Windows installers (about 15–25 minutes) and attaches them to a new release. You can watch progress in the **Actions** tab.

@@ -12,6 +12,8 @@ Cue listens to both sides of a meeting, transcribes them live, and suggests what
   <img src="docs/screenshots/notes.png" width="300" alt="Notes after the call">
 </p>
 
+> **New here?** [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) walks you through downloading the installer, getting API keys and running a test call, step by step.
+
 ---
 
 ## Using Cue

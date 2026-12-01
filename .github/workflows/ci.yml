@@ -39,8 +39,11 @@ jobs:
       - run: cargo test
         working-directory: src-tauri
 
+  # Installers for testers come from release.yml (push a v* tag).
+  # This job is a manual smoke build: Actions → CI → Run workflow.
   build:
     name: Build ${{ matrix.name }}
+    if: github.event_name == 'workflow_dispatch'
     needs: test
     strategy:
       fail-fast: false
@@ -74,14 +77,6 @@ jobs:
       - run: npm ci
       - name: Build app
         uses: tauri-apps/tauri-action@v0
-        env:
-          # Optional: add these repository secrets to sign and notarize macOS builds.
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           args: ${{ matrix.args }}
       - uses: actions/upload-artifact@v4

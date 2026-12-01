@@ -1,0 +1,73 @@
+name: Release
+
+# Builds the installers and attaches them to a GitHub Release.
+# Trigger: push a tag such as v0.1.0  (git tag v0.1.0 && git push origin v0.1.0)
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  create-release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Create the release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease \
+            --title "Cue $GITHUB_REF_NAME (test build)" \
+            --notes "Test build. See docs/GETTING_STARTED.md for how to install and test.
+          - macOS (Apple Silicon and Intel): Cue_*_universal.dmg
+          - Windows (most PCs): Cue_*_x64-setup.exe
+          - Windows on Arm (e.g. Snapdragon laptops): Cue_*_arm64-setup.exe
+
+          These builds are not notarized/code-signed yet, so macOS and Windows will warn you the first time you open them."
+
+  build:
+    name: ${{ matrix.name }}
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (universal)
+            os: macos-latest
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            args: --target universal-apple-darwin
+          - name: Windows x64
+            os: windows-latest
+            rust_targets: x86_64-pc-windows-msvc
+            args: --target x86_64-pc-windows-msvc
+          - name: Windows Arm64
+            os: windows-latest
+            rust_targets: aarch64-pc-windows-msvc
+            args: --target aarch64-pc-windows-msvc --bundles nsis
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.rust_targets }}
+      - run: npm ci
+      - name: Build and upload installers
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Cue ${{ github.ref_name }} (test build)
+          prerelease: true
+          args: ${{ matrix.args }}
