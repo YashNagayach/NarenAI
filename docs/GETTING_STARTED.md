@@ -39,6 +39,7 @@ Keep both somewhere safe for a few minutes (a note is fine), and don't share the
 2. Open the newest **NarenAI … (test build)** release and download the file for your computer:
    - **Mac:** `NarenAI_…_universal.dmg`
    - **Windows:** `NarenAI_…_x64-setup.exe`. Use `arm64-setup.exe` only on Arm laptops such as Snapdragon models.
+   - Ignore `NarenAI_universal.app.tar.gz`; it's for automatic updates later.
 
 If there's no release yet, open the **Actions** tab. If no **Release** run is listed, click **Release → Run workflow → Run workflow** to start one. A build takes about 15–25 minutes; wait for the green tick.
 

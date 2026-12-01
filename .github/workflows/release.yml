@@ -18,7 +18,7 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Work out the release tag
         id: tag
         run: |
@@ -65,8 +65,8 @@ jobs:
             args: --target aarch64-pc-windows-msvc --bundles nsis
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -76,7 +76,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-          key: ${{ matrix.rust_targets }}
+          key: ${{ matrix.os }}-${{ strategy.job-index }}
       - run: npm ci
       - name: Build and upload installers
         uses: tauri-apps/tauri-action@v0
