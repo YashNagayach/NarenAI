@@ -40,7 +40,7 @@ Keep both somewhere safe for a few minutes (a note is fine), and don't share the
    - **Mac:** `NarenAI_…_universal.dmg`
    - **Windows:** `NarenAI_…_x64-setup.exe`. Use `arm64-setup.exe` only on Arm laptops such as Snapdragon models.
 
-If there's no release yet, check the **Actions** tab. The **Release** build takes about 15–25 minutes; wait for the green tick.
+If there's no release yet, open the **Actions** tab. If no **Release** run is listed, click **Release → Run workflow → Run workflow** to start one. A build takes about 15–25 minutes; wait for the green tick.
 
 ### 2. Install it
 
@@ -184,11 +184,10 @@ The installer appears in `src-tauri/target/release/bundle/` (`dmg/` on Mac, `nsi
 
 ## Making a new test build later
 
-Every time you want fresh installers on the Releases page, create a new version tag. For example, from a terminal in the project folder:
+You don't need a terminal for this; it's all on the GitHub website.
 
-```
-git tag v0.1.1
-git push origin v0.1.1
-```
+1. **Pick a new version number.** In your repository, open `src-tauri/tauri.conf.json`, click the pencil icon, change `"version": "0.1.0"` to the next number (for example `0.1.1`), and click **Commit changes**.
+2. **Start the build.** Open the **Actions** tab, click **Release** in the left list, then **Run workflow → Run workflow**.
+3. Wait about 15–25 minutes for the green tick. The installers then appear on the **Releases** page as *NarenAI v0.1.1 (test build)*.
 
-GitHub then builds the Mac and Windows installers (about 15–25 minutes) and attaches them to a new release. You can watch progress in the **Actions** tab.
+If you skip step 1, the build reuses the existing version's release page.

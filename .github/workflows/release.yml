@@ -1,9 +1,11 @@
 name: Release
 
 # Builds the installers and attaches them to a GitHub Release.
-# Trigger: push a tag such as v0.1.0  (git tag v0.1.0 && git push origin v0.1.0)
+# Trigger: Actions tab → Release → "Run workflow" (uses the version in
+# src-tauri/tauri.conf.json, e.g. 0.1.0 → release v0.1.0), or push a v* tag.
 
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
@@ -13,14 +15,28 @@ permissions:
 jobs:
   create-release:
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - name: Create the release page
+      - uses: actions/checkout@v4
+      - name: Work out the release tag
+        id: tag
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v$(jq -r .version src-tauri/tauri.conf.json)"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG"
+      - name: Create the release page (and its tag)
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease \
-            --title "NarenAI $GITHUB_REF_NAME (test build)" \
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "NarenAI $TAG (test build)" \
             --notes "Test build. See docs/GETTING_STARTED.md for how to install and test.
           - macOS (Apple Silicon and Intel): NarenAI_*_universal.dmg
           - Windows (most PCs): NarenAI_*_x64-setup.exe
@@ -67,7 +83,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: NarenAI ${{ github.ref_name }} (test build)
+          tagName: ${{ needs.create-release.outputs.tag }}
+          releaseName: NarenAI ${{ needs.create-release.outputs.tag }} (test build)
           prerelease: true
           args: ${{ matrix.args }}
