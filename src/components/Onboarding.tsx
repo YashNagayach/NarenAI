@@ -2,7 +2,7 @@ import { useState } from "react";
 import { defaultModel, hasAiKey, providerOf } from "../lib/providers";
 import type { AiProvider, Bootstrap, Settings } from "../lib/types";
 import { KeyField } from "./KeyField";
-import { ModePicker } from "./ModePicker";
+import { MIN_RESUME_WORDS, ResumeInput, wordCount } from "./ResumeInput";
 import { ProviderPicker } from "./ProviderPicker";
 import { Bolt, Mic, Notes } from "./icons";
 
@@ -91,36 +91,31 @@ export function Onboarding({
 
       {step === 2 && (
         <section className="ob-step">
-          <h1>Help NarenAI sound like you</h1>
-          <p className="lede">Optional, but answers get much better when NarenAI knows who you are.</p>
+          <h1>Add your resume</h1>
+          <p className="lede">
+            Answers about your projects and experience come from your resume, and NarenAI writes your intro from it.
+          </p>
+          <ResumeInput
+            value={draft.resume}
+            remember={draft.rememberResume}
+            onChange={(resume) => setDraft({ ...draft, resume })}
+            onRememberChange={(rememberResume) => setDraft({ ...draft, rememberResume })}
+          />
           <label className="field">
-            <span>About you and this call</span>
-            <textarea
-              rows={5}
-              placeholder={"e.g. I'm Sam, an account executive at Northwind. Our product is an analytics platform; pricing is per seat. Today I'm meeting Contoso about expanding."}
+            <span>Role and company (optional)</span>
+            <input
+              placeholder="e.g. Senior Android Engineer at Flipkart"
               value={draft.context}
               onChange={(e) => setDraft({ ...draft, context: e.target.value })}
             />
           </label>
-          <label className="field">
-            <span>Names and terms to spell correctly</span>
-            <input
-              placeholder="Northwind, Contoso, Kubernetes"
-              value={draft.keyTerms}
-              onChange={(e) => setDraft({ ...draft, keyTerms: e.target.value })}
-            />
-          </label>
-          <div className="field">
-            <span>What kind of calls?</span>
-            <ModePicker value={draft.mode} onChange={(mode) => setDraft({ ...draft, mode })} />
-          </div>
           <div className="ob-actions">
             <button className="ghost" onClick={() => setStep(1)}>
               Back
             </button>
             <button
               className="primary"
-              disabled={saving}
+              disabled={saving || wordCount(draft.resume) < MIN_RESUME_WORDS}
               onClick={async () => {
                 setSaving(true);
                 try {

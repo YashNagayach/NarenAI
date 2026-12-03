@@ -9,6 +9,7 @@ const KIND_LABEL: Record<Answer["kind"], string> = {
   manual: "Suggested reply",
   ask: "Answer",
   screen: "About your screen",
+  intro: "Your intro",
 };
 
 function seconds(ms: number) {

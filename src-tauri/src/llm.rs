@@ -85,11 +85,17 @@ impl Answerer {
         }
     }
 
-    /// Claude needs an explicit pre-warm; OpenAI caches the prefix on first use.
+    /// Warm the connection and the cached prefix before the first question.
     pub async fn prewarm(&self, opts: &RequestOptions, prompt: &Prompt) {
-        if let Answerer::Claude(c) = self {
-            c.prewarm(opts, prompt).await;
+        match self {
+            Answerer::Claude(c) => c.prewarm(opts, prompt).await,
+            Answerer::OpenAi(o) => o.prewarm(opts, prompt).await,
         }
+    }
+
+    /// Non-streaming convenience: the whole reply as text.
+    pub async fn complete(&self, opts: &RequestOptions, prompt: &Prompt, live: bool) -> Result<String, LlmError> {
+        self.stream(opts, prompt, live, |_| {}).await.map(|o| o.text)
     }
 }
 
@@ -136,10 +142,11 @@ pub fn build_body(opts: &RequestOptions, prompt: &Prompt, stream: bool) -> Value
     }
     content.push(json!({"type": "text", "text": prompt.user_text}));
 
+    // The caller supplies the full stable block (style, resume, notes).
     let context = if prompt.context.trim().is_empty() {
         "The user has not added any personal context.".to_string()
     } else {
-        format!("<user_context>\n{}\n</user_context>", prompt.context.trim())
+        prompt.context.trim().to_string()
     };
 
     let mut body = json!({

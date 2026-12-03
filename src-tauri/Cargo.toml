@@ -1,6 +1,6 @@
 [package]
 name = "narenai"
-version = "0.1.1"
+version = "0.2.0"
 description = "NarenAI - a fast, simple real-time meeting copilot"
 edition = "2021"
 rust-version = "1.85"
@@ -14,7 +14,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
-tauri = { version = "2.13", features = [] }
+tauri = { version = "2.13", features = ["macos-private-api"] }
 tauri-plugin-global-shortcut = "2.4"
 tauri-plugin-single-instance = "2.5"
 serde = { version = "1", features = ["derive"] }
@@ -34,6 +34,9 @@ crossbeam-channel = "0.5"
 url = "2"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 tauri-plugin-opener = "2.7"
+pdf-extract = "0.12"
+zip = { version = "7", default-features = false, features = ["deflate"] }
+tauri-plugin-window-state = "2.4"
 
 # Screen capture for "ask about my screen". NarenAI targets macOS and Windows; on
 # Linux (dev/CI only) the feature reports itself as unavailable.
@@ -47,5 +50,5 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+panic = "unwind" # a bad resume PDF must not crash the app
 strip = true

@@ -38,10 +38,11 @@ pub fn build_body(opts: &RequestOptions, prompt: &Prompt, live: bool) -> Value {
     }
     user.push(json!({"type": "text", "text": prompt.user_text}));
 
+    // The caller supplies the full stable block (style, resume, notes).
     let context = if prompt.context.trim().is_empty() {
         "The user has not added any personal context.".to_string()
     } else {
-        format!("<user_context>\n{}\n</user_context>", prompt.context.trim())
+        prompt.context.trim().to_string()
     };
 
     let mut body = json!({
@@ -105,6 +106,29 @@ impl OpenAi {
     pub fn with_url(mut self, url: impl Into<String>) -> Self {
         self.url = url.into();
         self
+    }
+
+    /// Open the connection and write the stable prefix (style + resume) into
+    /// OpenAI's prompt cache before the first question, with a tiny request.
+    pub async fn prewarm(&self, opts: &RequestOptions, prompt: &Prompt) {
+        let mut body = build_body(opts, prompt, true);
+        if let Some(o) = body.as_object_mut() {
+            o.remove("stream");
+            o.remove("stream_options");
+            o.insert("max_completion_tokens".into(), json!(16));
+        }
+        let result = self
+            .http
+            .post(&self.url)
+            .bearer_auth(self.api_key.trim())
+            .json(&body)
+            .send()
+            .await;
+        match result {
+            Ok(r) if r.status().is_success() => log::info!("OpenAI cache pre-warmed"),
+            Ok(r) => log::warn!("OpenAI pre-warm returned HTTP {}", r.status()),
+            Err(e) => log::warn!("OpenAI pre-warm failed: {e}"),
+        }
     }
 
     /// Stream a reply. `live` selects the low-latency reasoning setting.

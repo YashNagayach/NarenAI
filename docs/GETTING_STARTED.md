@@ -64,8 +64,10 @@ If there's no release yet, open the **Actions** tab. If no **Release** run is li
 
 ### 3. Set up NarenAI (one time)
 1. **Get started**, then paste your **Deepgram** key and click **Connect**. Under *Who should write your answers?* leave **OpenAI** selected, paste your OpenAI key and click **Connect**. Both should turn green with ✓ Connected.
-2. Optionally write two or three lines about yourself (for example: "I'm Yash, a product manager at X. Today I'm presenting our roadmap.").
-3. Click **Finish setup**.
+2. **Add your resume** (required): click **Upload resume** and pick your PDF or Word (.docx) file, or paste the text into the box.
+   - Leave **Remember my resume for future calls** on, so you only do this once. You can change it any time in **Settings → Your resume**.
+   - Optionally add the role and company, for example *Senior Android Engineer at Flipkart*.
+3. Click **Finish setup**. NarenAI writes your 100-word intro from the resume (it appears under **Your intro** a few seconds later). It shows this intro instantly whenever someone says "tell me about yourself".
 
 ### 4. Run a test call (no meeting needed)
 1. Put on **headphones** for the cleanest transcript. Speakers work too.
@@ -80,7 +82,7 @@ If there's no release yet, open the **Actions** tab. If no **Release** run is li
    - **Answer now:** ⌘⇧↩ on Mac, Ctrl+Shift+Enter on Windows.
    - **Screen:** asks about what's on your screen. On Mac it will ask for Screen Recording permission the first time.
    - Type a question into **Ask NarenAI anything…** and press Enter.
-6. Press **End**, then **Write notes**. Check that the summary and action items make sense.
+6. Press **End**, then **Summary & feedback**. You get the questions asked, what went well, what to improve and tips for next time.
 
 ### 5. Tell me what you saw
 Copy this checklist into a message and fill it in:
@@ -111,7 +113,9 @@ Screenshots of anything odd help a lot.
 | "Your OpenAI account is out of credit" / "Rate limit" | Add credit at platform.openai.com → Billing (or the other provider's console), or wait a minute. New OpenAI accounts can have low rate limits for the first few days. |
 | "This model isn't available on your OpenAI account" | Settings → *AI for answers* → pick another model. |
 | Shortcuts do nothing | Another app may already use that key combination. Use the buttons in the window instead, and tell me so we can make shortcuts configurable. |
-| The window covers something | Drag it by its top bar. The pin icon switches "always on top" on and off. |
+| The window covers something | Drag it by its top bar, and resize it from the bottom-right corner. The pin icon switches "always on top" on and off. |
+| Text is hard to read over my screen | Settings (gear icon) → **Appearance**: raise **Background opacity**, switch **Theme**, or choose **Large** text. |
+| I want answers to sound different | Settings → **How answers sound** → edit **Answer style** in plain words. **Reset to default style** brings back the original. |
 
 ---
 

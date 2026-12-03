@@ -99,9 +99,11 @@ export function reduce(state: AppState, ev: Action, now: number = Date.now()): A
       return { ...state, turns };
     }
     case "answerStart": {
+      // A longer version of the same question replaces the earlier answer.
+      const kept = ev.replaces == null ? state.answers : state.answers.filter((a) => a.id !== ev.replaces);
       const answers = [
         { id: ev.id, kind: ev.kind, question: ev.question, text: "", status: "streaming" as const },
-        ...state.answers,
+        ...kept,
       ].slice(0, MAX_ANSWERS);
       return { ...state, answers };
     }

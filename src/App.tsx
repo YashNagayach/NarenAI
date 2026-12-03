@@ -6,11 +6,12 @@ import type { Bootstrap, Settings } from "./lib/types";
 import { AnswerCard, EarlierAnswers } from "./components/AnswerCard";
 import { Markdown } from "./components/Markdown";
 import { Meter } from "./components/Meter";
-import { ModePicker } from "./components/ModePicker";
+import { IntroCard } from "./components/IntroCard";
+import { MIN_RESUME_WORDS, ResumeInput, wordCount } from "./components/ResumeInput";
 import { Onboarding } from "./components/Onboarding";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { TranscriptView } from "./components/TranscriptView";
-import { Check, Copy, Gear, Mic, MicOff, Pin, Screen, Send, Spark, Stop, X } from "./components/icons";
+import { Check, Copy, Gear, Mic, MicOff, Minus, Pin, Screen, Send, Spark, Stop, X } from "./components/icons";
 
 const reducer = (s: AppState, a: Parameters<typeof reduce>[1]) => reduce(s, a);
 
@@ -70,12 +71,31 @@ export default function App() {
         const saved = await backend.saveSettings(s);
         setBoot((b) => (b ? { ...b, settings: saved } : b));
         if (boot && saved.alwaysOnTop !== boot.settings.alwaysOnTop) await backend.setAlwaysOnTop(saved.alwaysOnTop);
+        setBoot(await backend.bootstrap());
       } catch (e) {
         warn(errorText(e));
       }
     },
     [boot, warn],
   );
+
+  // Appearance: theme, panel opacity and text size live on <html>.
+  const theme = boot?.settings.theme;
+  const opacity = boot?.settings.overlayOpacity;
+  const textSize = boot?.settings.textSize;
+  useEffect(() => {
+    if (!theme) return;
+    const root = document.documentElement;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      root.dataset.theme = theme === "system" ? (media.matches ? "dark" : "light") : theme;
+    };
+    apply();
+    root.dataset.size = textSize ?? "medium";
+    root.style.setProperty("--panel-alpha", String(opacity ?? 0.82));
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [theme, opacity, textSize]);
 
   if (loadError) return <div className="fatal">NarenAI couldn't start: {loadError}</div>;
   if (!boot) return <div className="boot" aria-busy />;
@@ -98,9 +118,10 @@ export default function App() {
       {needsSetup ? (
         <Onboarding boot={boot} onKeysChanged={refresh} onDone={saveSettings} onWarning={warn} />
       ) : (
-        <Main state={state} boot={boot} onSettings={saveSettings} warn={warn} />
+        <Main state={state} boot={boot} onSettings={saveSettings} onRefresh={refresh} warn={warn} />
       )}
 
+      <button className="resize-grip" aria-label="Resize" title="Drag to resize" onMouseDown={() => void backend.startResize()} />
       {settingsOpen && (
         <SettingsSheet
           boot={boot}
@@ -165,6 +186,12 @@ function TopBar({
           </button>
         </>
       )}
+      <button className="icon" onClick={() => void backend.minimize()} title="Minimize" aria-label="Minimize">
+        <Minus />
+      </button>
+      <button className="icon close" onClick={() => void backend.close()} title="Close NarenAI" aria-label="Close NarenAI">
+        <X />
+      </button>
     </header>
   );
 }
@@ -195,11 +222,13 @@ function Main({
   state,
   boot,
   onSettings,
+  onRefresh,
   warn,
 }: {
   state: AppState;
   boot: Bootstrap;
   onSettings: (s: Settings) => Promise<void>;
+  onRefresh: () => Promise<void>;
   warn: (m: string) => void;
 }) {
   const active = state.session === "connecting" || state.session === "live" || state.session === "reconnecting";
@@ -216,22 +245,26 @@ function Main({
 
   if (active) return <LiveView state={state} boot={boot} warn={warn} />;
   if (ended) return <EndView state={state} warn={warn} />;
-  return <IdleView state={state} boot={boot} onSettings={onSettings} warn={warn} />;
+  return <IdleView state={state} boot={boot} onSettings={onSettings} onRefresh={onRefresh} warn={warn} />;
 }
 
 function IdleView({
   state,
   boot,
   onSettings,
+  onRefresh,
   warn,
 }: {
   state: AppState;
   boot: Bootstrap;
   onSettings: (s: Settings) => Promise<void>;
+  onRefresh: () => Promise<void>;
   warn: (m: string) => void;
 }) {
   const [starting, setStarting] = useState(false);
-  const ctx = boot.settings.context.trim();
+  const [draft, setDraft] = useState(boot.settings.resume);
+  const [remember, setRemember] = useState(boot.settings.rememberResume);
+  const resume = boot.settings.resume.trim();
   const start = async () => {
     setStarting(true);
     try {
@@ -242,19 +275,40 @@ function IdleView({
       setStarting(false);
     }
   };
+
+  if (!resume) {
+    // Resume is required (e.g. "remember" was off and NarenAI was reopened).
+    return (
+      <main className="idle">
+        <div className="idle-card">
+          <h1>Add your resume for this call</h1>
+          <p className="lede">Answers about your projects and experience, and your intro, come from it.</p>
+          <ResumeInput value={draft} remember={remember} onChange={setDraft} onRememberChange={setRemember} />
+          <button
+            className="primary large"
+            disabled={wordCount(draft) < MIN_RESUME_WORDS}
+            onClick={() => void onSettings({ ...boot.settings, resume: draft, rememberResume: remember })}
+          >
+            Use this resume
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="idle">
       <div className="idle-card">
         <h1>Ready for your call</h1>
-        <p className="lede">Start listening when your call begins. NarenAI suggests a reply whenever you're asked something.</p>
-        <ModePicker value={boot.settings.mode} onChange={(mode) => void onSettings({ ...boot.settings, mode })} />
+        <p className="lede">Press start when the call begins. NarenAI answers each question as soon as it's asked.</p>
         <p className="context-line">
-          {ctx ? (
+          <b>Resume:</b> {wordCount(resume)} words{boot.settings.rememberResume ? "" : " · just for now"}
+          {boot.settings.context.trim() && (
             <>
-              <b>Context:</b> {ctx.length > 90 ? ctx.slice(0, 90) + "…" : ctx}
+              {" · "}
+              {boot.settings.context.trim().slice(0, 60)}
+              {boot.settings.context.trim().length > 60 ? "…" : ""}
             </>
-          ) : (
-            <>No context yet. Add a few lines about you in Settings for sharper answers.</>
           )}
         </p>
         <button className="primary large start" onClick={start} disabled={starting}>
@@ -262,6 +316,7 @@ function IdleView({
         </button>
         {state.session === "error" && state.sessionMessage && <p className="field-error center">{state.sessionMessage}</p>}
       </div>
+      <IntroCard boot={boot} onChanged={onRefresh} />
       <dl className="shortcuts compact">
         <dt>Answer now</dt>
         <dd>
@@ -276,7 +331,9 @@ function IdleView({
           <kbd>{boot.shortcuts.toggle}</kbd>
         </dd>
       </dl>
-      <p className="fineprint center">NarenAI is visible to you only on your screen and never joins the call. Let others know if you're transcribing.</p>
+      <p className="fineprint center">
+        NarenAI never joins the call, but it's a normal window: it shows up if you share your whole screen.
+      </p>
     </main>
   );
 }
@@ -310,8 +367,8 @@ function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; war
           <div className="answer placeholder">
             <Spark />
             <p>
-              Listening. When someone asks you something, a suggested reply appears here.
-              {!boot.settings.autoAnswer && " Auto-suggest is off, so press Answer now."}
+              Listening. When they finish a question, your answer appears here.
+              {!boot.settings.autoAnswer && " Automatic answers are off, so press Answer now."}
             </p>
           </div>
         )}
@@ -403,9 +460,9 @@ function EndView({ state, warn }: { state: AppState; warn: (m: string) => void }
       <section className="notes-card">
         {notes.status === "idle" && (
           <div className="notes-empty">
-            <p>Turn the conversation into a summary, decisions and action items.</p>
+            <p>Get a summary of the call, the questions asked, and honest feedback on your answers: what went well and what to improve. Uses one AI request.</p>
             <button className="primary" onClick={() => void backend.generateNotes().catch((e) => warn(errorText(e)))}>
-              Write notes
+              Summary &amp; feedback
             </button>
           </div>
         )}
@@ -419,7 +476,7 @@ function EndView({ state, warn }: { state: AppState; warn: (m: string) => void }
                 <span className="spacer" />
                 <button className="ghost small" onClick={copy}>
                   {copied ? <Check width={13} height={13} /> : <Copy width={13} height={13} />}
-                  {copied ? "Copied" : "Copy notes"}
+                  {copied ? "Copied" : "Copy"}
                 </button>
               </footer>
             )}

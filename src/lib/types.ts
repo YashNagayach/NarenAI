@@ -1,22 +1,29 @@
 // Mirrors the Rust types in src-tauri (serde camelCase).
 
-export type Mode = "general" | "sales" | "support" | "technical";
-export type AnswerLength = "short" | "detailed";
 export type Provider = "anthropic" | "deepgram" | "openai";
 export type AiProvider = "openai" | "anthropic";
 export type SessionState = "idle" | "connecting" | "live" | "reconnecting" | "error";
-export type AnswerKind = "auto" | "manual" | "ask" | "screen";
+export type AnswerKind = "auto" | "manual" | "ask" | "screen" | "intro";
+export type TextSize = "small" | "medium" | "large";
+export type Theme = "dark" | "light" | "system";
 
 export interface Settings {
+  resume: string;
+  rememberResume: boolean;
+  /** Optional extra notes: role, company, anything to keep in mind. */
   context: string;
+  answerStyle: string;
+  intro: string;
+  introSource: number;
   keyTerms: string;
-  mode: Mode;
-  answerLength: AnswerLength;
   autoAnswer: boolean;
   language: string;
   model: string;
   turbo: boolean;
   alwaysOnTop: boolean;
+  overlayOpacity: number;
+  textSize: TextSize;
+  theme: Theme;
   onboarded: boolean;
 }
 
@@ -42,6 +49,8 @@ export interface Bootstrap {
   version: string;
   models: ModelOption[];
   shortcuts: Shortcuts;
+  introFresh: boolean;
+  defaultAnswerStyle: string;
 }
 
 export interface Turn {
@@ -59,7 +68,7 @@ export type UiEvent =
   | { type: "levels"; them: number; you: number }
   | { type: "turn"; turn: Turn }
   | { type: "transcriptCleared" }
-  | { type: "answerStart"; id: number; kind: AnswerKind; question: string }
+  | { type: "answerStart"; id: number; kind: AnswerKind; question: string; replaces: number | null }
   | { type: "answerDelta"; id: number; text: string }
   | { type: "answerDone"; id: number; firstWordMs: number | null; totalMs: number; cached: boolean }
   | { type: "answerError"; id: number; message: string }

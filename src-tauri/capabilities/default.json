@@ -1,18 +1,29 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for NarenAI's single window. The webview gets events, a few window controls and two external links; audio, keys and network stay in Rust.",
-  "windows": ["main"],
+  "description": "Permissions for NarenAI's single window. The webview gets events, a few window controls and allow-listed external links; audio, keys and network stay in Rust.",
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-set-always-on-top",
     "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-close",
     {
       "identifier": "opener:allow-open-url",
       "allow": [
-        { "url": "https://console.anthropic.com/*" },
-        { "url": "https://console.deepgram.com/*" },
-        { "url": "https://platform.openai.com/*" }
+        {
+          "url": "https://console.anthropic.com/*"
+        },
+        {
+          "url": "https://console.deepgram.com/*"
+        },
+        {
+          "url": "https://platform.openai.com/*"
+        }
       ]
     }
   ]

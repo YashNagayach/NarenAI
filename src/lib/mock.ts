@@ -1,27 +1,37 @@
 // Scripted stand-in for the Rust backend, used when the UI runs in a normal
 // browser (design work, screenshots, UI tests). Never used inside the app.
-// URL params: ?demo=onboarding | idle | live | ended
+// URL params: ?demo=onboarding | idle | noresume | live | ended
 
 import type { Backend } from "./api";
 import type { Bootstrap, Settings, Turn, UiEvent } from "./types";
 
+const DEFAULT_STYLE =
+  "Answer as me, a professional in a real interview, speaking naturally.\n- Sound like a real Indian professional talking, not an AI tool and not a textbook.\n- One single paragraph, under 100 words.";
+
+const RESUME = `Yash Nagayach — Senior Android Engineer
+6 years building consumer Android apps in Kotlin, Jetpack Compose, Coroutines, Hilt.
+Payments app (2M users): led migration to Compose and modular architecture, cut crash rate by 48%.
+EatWise: nutrition tracking app, offline-first with Room and WorkManager.
+Mentored 4 engineers; set up CI with GitHub Actions and Firebase Test Lab.`;
+
+const INTRO =
+  "Hi, I'm Yash, a senior Android engineer with around six years of experience building consumer apps in Kotlin. Most recently I led our payments app, which has about two million users, through a move to Jetpack Compose and a modular architecture, and we brought the crash rate down by almost half. I enjoy owning features end to end, from architecture to release, and mentoring juniors. Now I'm looking for a role where I can work on product at scale and keep growing as a technical lead.";
+
 const SCRIPT: Array<{ at: number; speaker: "them" | "you"; text: string }> = [
-  { at: 600, speaker: "them", text: "Thanks for making time today. I looked through the proposal last night." },
-  { at: 3200, speaker: "you", text: "Great, happy to walk through anything that needs more detail." },
-  { at: 5600, speaker: "them", text: "How does your pricing work if we roll this out to three more teams next quarter?" },
+  { at: 600, speaker: "them", text: "Great, thanks for joining. I went through your resume." },
+  { at: 3200, speaker: "you", text: "Thanks for having me, happy to walk through anything." },
+  { at: 5600, speaker: "them", text: "Can you explain the activity lifecycle in Android?" },
 ];
 
 const ANSWER =
-  "Pricing scales per active seat, so adding three teams just adds their seats, with **no new platform fee**.\n\n" +
-  "- Volume discount starts at [seat threshold] seats\n" +
-  "- You can add teams mid-term and we prorate\n" +
-  "- I can send a side-by-side quote for the three-team rollout today";
+  "So basically the activity lifecycle is how Android manages an activity as the user moves around. onCreate is where I set up the UI and ViewModel, onStart and onResume are when it becomes visible and interactive, and onPause and onStop are where I pause things like location or camera. Honestly, in our payments app most bugs came from configuration changes, so I keep state in the ViewModel and SavedStateHandle and collect flows with repeatOnLifecycle, so nothing leaks or restarts unnecessarily.";
 
 const NOTES =
-  "**Summary**\nReviewed the proposal and discussed expanding to three more teams next quarter. Pricing questions focused on per-seat scaling.\n\n" +
-  "**Key points**\n- Pricing is per active seat with no new platform fee\n- Mid-term additions are prorated\n\n" +
-  "**Action items**\n- You: send a side-by-side quote for the three-team rollout\n\n" +
-  "**Open questions**\n- Exact seat threshold for the volume discount";
+  "**Summary**\nA technical round for a senior Android role, covering your background and Android fundamentals.\n\n" +
+  "**Questions asked**\n- Can you explain the activity lifecycle in Android?\n\n" +
+  "**What went well**\n- Clear, confident opening and good rapport\n\n" +
+  "**What to improve**\n- You didn't answer the lifecycle question yourself; mention onDestroy and process death explicitly\n\n" +
+  "**Tips for next time**\n- Tie each concept to a bug you actually fixed\n- Keep answers under a minute";
 
 export function createMockBackend(): Backend {
   const params = new URLSearchParams(window.location.search);
@@ -31,23 +41,28 @@ export function createMockBackend(): Backend {
   const timers: number[] = [];
   let turnId = 0;
   let answerId = 0;
+  const onboarding = demo === "onboarding";
 
   let settings: Settings = {
-    context:
-      demo === "onboarding"
-        ? ""
-        : "I'm Sam, account executive at Northwind. Selling our analytics platform to Contoso. Current deal: 40 seats.",
-    keyTerms: "Northwind, Contoso",
-    mode: "sales",
-    answerLength: "short",
+    resume: onboarding || demo === "noresume" ? "" : RESUME,
+    rememberResume: true,
+    context: onboarding ? "" : "Senior Android Engineer at Flipkart",
+    answerStyle: DEFAULT_STYLE,
+    intro: onboarding ? "" : INTRO,
+    introSource: 1,
+    keyTerms: "Jetpack Compose, Hilt",
     autoAnswer: true,
     language: "en",
     model: "gpt-6.1-terra",
     turbo: false,
     alwaysOnTop: true,
-    onboarded: demo !== "onboarding",
+    overlayOpacity: 0.82,
+    textSize: "medium",
+    theme: "dark",
+    onboarded: !onboarding,
   };
-  const keys = { deepgram: demo !== "onboarding", openai: demo !== "onboarding", anthropic: false };
+  let introFresh = !onboarding && demo !== "noresume";
+  const keys = { deepgram: !onboarding, openai: !onboarding, anthropic: false };
 
   const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
 
@@ -66,7 +81,7 @@ export function createMockBackend(): Backend {
     const id = ++answerId;
     const t0 = performance.now();
     let first: number | null = null;
-    emit({ type: "answerStart", id, kind, question });
+    emit({ type: "answerStart", id, kind, question, replaces: null });
     streamText(
       ANSWER,
       (t) => {
@@ -102,14 +117,14 @@ export function createMockBackend(): Backend {
       const t = performance.now() / 300;
       emit({ type: "levels", them: 0.05 + 0.04 * Math.abs(Math.sin(t)), you: 0.02 * Math.abs(Math.cos(t * 1.7)) });
     }, 120);
-    playScript(demo === "live");
+    playScript(demo === "live" || demo === "ended");
   };
 
   if (demo === "live" || demo === "ended") {
     window.setTimeout(() => {
       void start().then(() => {
         if (demo === "ended") {
-          later(200, () => {
+          later(600, () => {
             window.clearInterval(levelTimer);
             emit({ type: "status", state: "idle", message: null });
           });
@@ -118,14 +133,10 @@ export function createMockBackend(): Backend {
     }, 50);
   }
 
-  const bootstrap: Bootstrap = {
-    settings,
-    hasAnthropicKey: keys.anthropic,
-    hasOpenaiKey: keys.openai,
-    hasDeepgramKey: keys.deepgram,
+  const base: Omit<Bootstrap, "settings" | "hasAnthropicKey" | "hasOpenaiKey" | "hasDeepgramKey" | "introFresh"> = {
     live: false,
     platform: navigator.platform.toLowerCase().includes("mac") ? "macos" : "windows",
-    version: "0.1.0",
+    version: "0.2.0",
     models: [
       { id: "gpt-6.1-terra", label: "GPT-6.1 Terra — fast, recommended for live calls", provider: "openai" },
       { id: "gpt-6-luna", label: "GPT-6 Luna — fastest, lowest cost", provider: "openai" },
@@ -136,17 +147,23 @@ export function createMockBackend(): Backend {
       { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — fastest, lowest cost", provider: "anthropic" },
     ],
     shortcuts: { answer: "⌘⇧↩", screen: "⌥⌘↩", toggle: "⌘⇧Space" },
+    defaultAnswerStyle: DEFAULT_STYLE,
   };
 
   return {
     bootstrap: async () => ({
-      ...bootstrap,
+      ...base,
       settings,
       hasAnthropicKey: keys.anthropic,
       hasOpenaiKey: keys.openai,
       hasDeepgramKey: keys.deepgram,
+      introFresh,
     }),
-    saveSettings: async (s) => (settings = s),
+    saveSettings: async (s) => {
+      if (s.resume !== settings.resume || s.answerStyle !== settings.answerStyle) introFresh = false;
+      settings = s;
+      return s;
+    },
     saveKey: async (p, key) => {
       await new Promise((r) => setTimeout(r, 500));
       if (key.trim().length < 8) throw "That key wasn't accepted. Copy it again from the provider's console.";
@@ -168,11 +185,25 @@ export function createMockBackend(): Backend {
       streamText(
         NOTES,
         (t) => emit({ type: "notesDelta", text: t }),
-        () => emit({ type: "notesDone", savedTo: "~/Library/Application Support/app.narenai.desktop/sessions/2026-12-01 10-02-11.md" }),
+        () => emit({ type: "notesDone", savedTo: "~/Library/Application Support/app.narenai.desktop/sessions/2026-12-03 10-02-11.md" }),
         demo === "ended" ? 0 : 300,
       );
     },
     setAlwaysOnTop: async () => {},
+    importResume: async (name, bytes) => {
+      await new Promise((r) => setTimeout(r, 300));
+      if (name.endsWith(".txt") || name.endsWith(".md")) return new TextDecoder().decode(bytes);
+      return RESUME;
+    },
+    generateIntro: async () => {
+      await new Promise((r) => setTimeout(r, 900));
+      settings = { ...settings, intro: INTRO };
+      introFresh = true;
+      return INTRO;
+    },
+    minimize: async () => {},
+    close: async () => {},
+    startResize: async () => {},
     onEvent: async (cb) => {
       listeners.add(cb);
       return () => listeners.delete(cb);

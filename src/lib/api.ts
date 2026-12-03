@@ -19,6 +19,13 @@ export interface Backend {
   setMuted(muted: boolean): Promise<void>;
   generateNotes(): Promise<void>;
   setAlwaysOnTop(on: boolean): Promise<void>;
+  /** Extract text from a resume file (PDF, .docx, .txt). */
+  importResume(fileName: string, bytes: Uint8Array): Promise<string>;
+  /** Write the intro from the saved resume; resolves to the intro text. */
+  generateIntro(): Promise<string>;
+  minimize(): Promise<void>;
+  close(): Promise<void>;
+  startResize(): Promise<void>;
   onEvent(cb: (ev: UiEvent) => void): Promise<() => void>;
 }
 
@@ -36,6 +43,11 @@ function tauriBackend(): Backend {
     setMuted: (muted) => invoke("set_muted", { muted }),
     generateNotes: () => invoke("generate_notes"),
     setAlwaysOnTop: (on) => getCurrentWindow().setAlwaysOnTop(on),
+    importResume: (fileName, bytes) => invoke<string>("import_resume", { fileName, bytes: Array.from(bytes) }),
+    generateIntro: () => invoke<string>("generate_intro"),
+    minimize: () => getCurrentWindow().minimize(),
+    close: () => getCurrentWindow().close(),
+    startResize: () => getCurrentWindow().startResizeDragging("SouthEast"),
     onEvent: (cb) => listen<UiEvent>("narenai", (e) => cb(e.payload)),
   };
 }

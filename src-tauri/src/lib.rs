@@ -6,6 +6,7 @@ pub mod engine;
 pub mod llm;
 pub mod openai;
 pub mod prompts;
+pub mod resume;
 pub mod screen;
 pub mod secrets;
 pub mod settings;
@@ -45,6 +46,9 @@ struct Bootstrap {
     version: &'static str,
     models: Vec<ModelOption>,
     shortcuts: Shortcuts,
+    /// The saved intro matches the current resume and style.
+    intro_fresh: bool,
+    default_answer_style: &'static str,
 }
 
 #[derive(Serialize)]
@@ -65,8 +69,11 @@ const fn shortcut_labels() -> Shortcuts {
 
 #[tauri::command]
 fn bootstrap(engine: EngineState<'_>) -> Bootstrap {
+    let settings = engine.settings();
     Bootstrap {
-        settings: engine.settings(),
+        intro_fresh: settings.fresh_intro().is_some(),
+        default_answer_style: settings::DEFAULT_STYLE,
+        settings,
         has_anthropic_key: engine.secrets.has(Provider::Anthropic),
         has_openai_key: engine.secrets.has(Provider::OpenAi),
         has_deepgram_key: engine.secrets.has(Provider::Deepgram),
@@ -104,6 +111,21 @@ async fn save_key(engine: EngineState<'_>, provider: Provider, key: String) -> R
         Provider::Deepgram => stt::validate_key(engine.http(), &key).await?,
     }
     Ok(engine.secrets.set(provider, &key))
+}
+
+/// Read a resume file (PDF, .docx or text) and return its text.
+#[tauri::command]
+async fn import_resume(file_name: String, bytes: Vec<u8>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || resume::extract_text(&file_name, &bytes))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Write (or rewrite) the intro from the current resume.
+#[tauri::command]
+async fn generate_intro(engine: EngineState<'_>) -> Result<String, String> {
+    let engine = engine.inner().clone();
+    engine.generate_intro().await
 }
 
 #[tauri::command]
@@ -159,23 +181,44 @@ fn is_app_url(url: &url::Url) -> bool {
     }
 }
 
+/// Default panel size: 30% of the screen's width and 80% of its height,
+/// centred. After the first launch the user's own size and position are
+/// restored by the window-state plugin.
+fn default_panel_size(app: &AppHandle) -> (f64, f64) {
+    app.primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| {
+            let area = m.work_area().size;
+            panel_size(area.width as f64, area.height as f64, m.scale_factor())
+        })
+        .unwrap_or((420.0, 720.0))
+}
+
+/// 30% × 80% of the usable screen area, in logical pixels, within sane bounds.
+fn panel_size(physical_w: f64, physical_h: f64, scale: f64) -> (f64, f64) {
+    let scale = if scale > 0.0 { scale } else { 1.0 };
+    let (w, h) = (physical_w / scale, physical_h / scale);
+    ((w * 0.30).clamp(360.0, 720.0), (h * 0.80).clamp(460.0, 1400.0))
+}
+
 fn create_main_window(app: &AppHandle, on_top: bool) -> tauri::Result<()> {
-    #[allow(unused_mut)]
-    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let (w, h) = default_panel_size(app);
+    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("NarenAI")
-        .inner_size(400.0, 660.0)
-        .min_inner_size(340.0, 440.0)
+        .inner_size(w, h)
+        .min_inner_size(320.0, 380.0)
+        .center()
         .resizable(true)
+        // A floating, see-through panel: the page draws its own translucent
+        // background (opacity is a setting) and its own title bar.
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
         .always_on_top(on_top)
         .on_navigation(is_app_url)
-        .on_new_window(|_, _| NewWindowResponse::Deny);
-    #[cfg(target_os = "macos")]
-    {
-        builder = builder
-            .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true);
-    }
-    builder.build()?;
+        .on_new_window(|_, _| NewWindowResponse::Deny)
+        .build()?;
     Ok(())
 }
 
@@ -225,6 +268,13 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE | tauri_plugin_window_state::StateFlags::POSITION,
+                )
+                .build(),
+        )
+        .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
                     if event.state == ShortcutState::Pressed {
@@ -268,7 +318,9 @@ pub fn run() {
             ask,
             cancel_answer,
             set_muted,
-            generate_notes
+            generate_notes,
+            import_resume,
+            generate_intro
         ])
         .run(tauri::generate_context!())
         .expect("error while running NarenAI");
@@ -277,6 +329,16 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_panel_is_30_by_80_percent_of_the_screen() {
+        // 1440×900 laptop screen (Retina reports physical pixels at 2×).
+        assert_eq!(panel_size(2880.0, 1800.0, 2.0), (432.0, 720.0));
+        assert_eq!(panel_size(1920.0, 1080.0, 1.0), (576.0, 864.0));
+        // Tiny or huge screens stay usable.
+        assert_eq!(panel_size(1024.0, 600.0, 1.0), (360.0, 480.0));
+        assert_eq!(panel_size(5120.0, 2880.0, 1.0).0, 720.0);
+    }
 
     #[test]
     fn navigation_is_locked_to_app_pages() {

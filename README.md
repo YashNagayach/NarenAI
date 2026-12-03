@@ -1,15 +1,17 @@
 # NarenAI
 
 **A fast, simple real-time copilot for calls on macOS and Windows.**
-NarenAI listens to both sides of a meeting, transcribes them live, and suggests what to say the moment you're asked something. When the call ends it writes your notes.
+NarenAI listens to both sides of a call, transcribes them live, and shows a natural, first-person answer, drawn from your resume, the moment a question is finished. When the call ends it gives you a summary and honest feedback on your answers.
 
-- **One button.** Paste two API keys once, then press *Start listening*. Replies appear on their own when the other side asks a question.
+- **One button.** Paste two API keys and add your resume once, then press *Start listening*. Answers appear on their own when the other side finishes a question, and update by themselves if they keep talking.
+- **Sounds like you.** Answers follow your own *Answer style* (default: one natural paragraph under 100 words, practical, no bookish theory), and your 100-word intro is pre-written and shown instantly.
+- **Floating see-through panel.** Opens centred at 30% × 80% of the screen; resize it, move it, and set its opacity, theme and text size.
 - **Fast.** Native Rust audio, a two-channel streaming transcript, speculative answering and a pre-warmed prompt cache. Each answer shows how long its first words took.
 - **Small and private.** Tauri shell with a Rust core. Keys live in the OS keychain, audio never touches the web layer, and transcripts are saved only on your computer.
 
 <p>
-  <img src="docs/screenshots/live.png" width="300" alt="Live call with a suggested reply">
-  <img src="docs/screenshots/notes.png" width="300" alt="Notes after the call">
+  <img src="docs/screenshots/live.png" width="300" alt="Live interview answer on the see-through panel">
+  <img src="docs/screenshots/notes.png" width="300" alt="Summary and feedback after the call">
 </p>
 
 > **New here?** [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) walks you through downloading the installer, getting API keys and running a test call, step by step.
@@ -23,7 +25,7 @@ NarenAI listens to both sides of a meeting, transcribes them live, and suggests 
    - **One** AI for answers, your choice:
      - OpenAI (default; GPT-6.1 Terra, fast and low cost): platform.openai.com
      - Anthropic (Claude Opus 5.5): console.anthropic.com
-2. **Tell NarenAI about you** (optional): a few lines about who you are and what the call is about, plus names NarenAI should spell right.
+2. **Add your resume** (required): upload a PDF/Word file or paste it, and choose whether NarenAI remembers it. Optionally add the role and company. NarenAI writes your intro from it.
 3. **Start listening** when your call starts. Then use:
 
 | Action | macOS | Windows |
@@ -33,7 +35,7 @@ NarenAI listens to both sides of a meeting, transcribes them live, and suggests 
 | Show / hide NarenAI | ⌘⇧Space | Ctrl+Shift+Space |
 | Stop a streaming answer | Esc | Esc |
 
-You can also type a question into *Ask NarenAI anything*, with your screen attached if you toggle that on. Press **End** to finish, then **Write notes** for a summary, decisions, action items and open questions. Copy them with one click; they're also saved as Markdown in the app's data folder (`sessions/`).
+You can also type a question into *Ask NarenAI anything*, with your screen attached if you toggle that on. Press **End** to finish, then **Summary & feedback** for the questions asked, what went well, what to improve and tips. Copy it with one click; it's also saved as Markdown in the app's data folder (`sessions/`).
 
 **Permissions on macOS:** the first time you start, macOS asks for *Microphone* and *System Audio Recording* access. *Screen Recording* is only requested when you first ask about your screen. Capturing the other side needs macOS 14.6 or later; on older versions NarenAI hears only your microphone and tells you so.
 
@@ -45,7 +47,7 @@ You can also type a question into *Ask NarenAI anything*, with your screen attac
 
 ```
 ┌──────────────────────── Tauri 2 window (React, strict CSP) ────────────────────────┐
-│ Onboarding · Live view · Notes · Settings   ← typed events ("narenai") / 11 commands│
+│ Onboarding · Live view · Feedback · Settings ← typed events ("narenai") / 13 cmds  │
 └────────────────────────────────────────────┬───────────────────────────────────────┘
                                              │  no audio, no keys, no network here
 ┌────────────────────────────── Rust core (src-tauri/src) ───────────────────────────┐
@@ -104,8 +106,8 @@ npm run dev              # UI only, in a browser, with a scripted demo backend
 Tests:
 
 ```bash
-npm run typecheck && npm test                          # frontend: store, markdown, providers (16 tests)
-cd src-tauri && cargo test                             # Rust: 46 unit + 8 integration tests
+npm run typecheck && npm test                          # frontend: store, markdown, providers (17 tests)
+cd src-tauri && cargo test                             # Rust: 58 unit + 8 integration tests
 cargo clippy --all-targets -- -D warnings
 ```
 

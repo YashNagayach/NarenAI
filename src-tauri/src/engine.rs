@@ -1,7 +1,6 @@
 //! Session orchestration: audio → STT → transcript → question detection →
 //! streamed suggestions, plus notes at the end of a call.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -13,7 +12,7 @@ use tauri::async_runtime::{self, JoinHandle};
 use tokio::sync::mpsc;
 
 use crate::audio::{self, mixer, mixer::Mixer, CaptureHandle, Source};
-use crate::detector::{is_question, similarity};
+use crate::detector::{is_intro_question, is_question, similarity, word_count};
 use crate::llm::{AiProvider, Answerer, Prompt, RequestOptions};
 use crate::prompts;
 use crate::secrets::{Provider, Secrets};
@@ -24,6 +23,11 @@ use crate::transcript::{Speaker, Transcript, Turn};
 /// How long an interim question must stay unchanged before we answer it
 /// speculatively, without waiting for the recogniser's end-of-speech signal.
 const SPECULATE_AFTER: Duration = Duration::from_millis(450);
+/// Speech from the other side within this gap (and with no reply from you in
+/// between) counts as the same question, e.g. "Explain X? … especially Y".
+const MERGE_WINDOW: Duration = Duration::from_millis(3000);
+/// A grown question gets a fresh answer unless it's this similar to the last one.
+const SAME_QUESTION: f32 = 0.8;
 /// Re-warm the prompt cache before its 5-minute TTL lapses during a call.
 const KEEP_WARM_AFTER: Duration = Duration::from_secs(270);
 /// Transcript sent with each live answer (most recent part).
@@ -39,7 +43,8 @@ pub enum UiEvent {
     Levels { them: f32, you: f32 },
     Turn { turn: Turn },
     TranscriptCleared,
-    AnswerStart { id: u64, kind: &'static str, question: String },
+    /// `replaces`: an earlier answer to the same (now longer) question.
+    AnswerStart { id: u64, kind: &'static str, question: String, replaces: Option<u64> },
     AnswerDelta { id: u64, text: String },
     AnswerDone { id: u64, first_word_ms: Option<u64>, total_ms: u64, cached: bool },
     AnswerError { id: u64, message: String },
@@ -58,6 +63,7 @@ pub enum AnswerKind {
     Manual,
     Ask,
     Screen,
+    Intro,
 }
 
 impl AnswerKind {
@@ -67,6 +73,7 @@ impl AnswerKind {
             AnswerKind::Manual => "manual",
             AnswerKind::Ask => "ask",
             AnswerKind::Screen => "screen",
+            AnswerKind::Intro => "intro",
         }
     }
 }
@@ -84,8 +91,19 @@ struct AnswerJob {
     handle: JoinHandle<()>,
 }
 
+/// Consecutive speech from the other side that forms one question.
+struct Group {
+    id: u64,
+    turns: Vec<u64>,
+    last_activity: Instant,
+    /// You replied, so later speech starts a new question.
+    sealed: bool,
+    /// The question text we last answered for this group, and that answer's id.
+    answered: Option<(String, Option<u64>)>,
+}
+
 struct Pending {
-    turn_id: u64,
+    group_id: u64,
     text: String,
     since: Instant,
 }
@@ -98,8 +116,8 @@ struct State {
     notes_task: Option<JoinHandle<()>>,
     next_id: u64,
     pending: Option<Pending>,
-    /// Turn id → question text we already answered for it.
-    answered: HashMap<u64, String>,
+    group: Option<Group>,
+    next_group: u64,
     last_llm: Instant,
     session_started: Option<chrono::DateTime<chrono::Local>>,
     last_notes: String,
@@ -137,7 +155,8 @@ impl Engine {
                 notes_task: None,
                 next_id: 0,
                 pending: None,
-                answered: HashMap::new(),
+                group: None,
+                next_group: 0,
                 last_llm: Instant::now(),
                 session_started: None,
                 last_notes: String::new(),
@@ -166,7 +185,7 @@ impl Engine {
         settings::save(&self.config_dir, &new).map_err(|e| format!("Couldn't save settings: {e}"))?;
         let rewarm = {
             let mut st = self.state.lock();
-            let changed = st.settings.context != new.context
+            let changed = st.settings.intro_fingerprint() != new.intro_fingerprint()
                 || st.settings.model != new.model
                 || st.settings.turbo != new.turbo;
             st.settings = new.clone();
@@ -186,6 +205,9 @@ impl Engine {
             .get(Provider::Deepgram)
             .ok_or("Add your Deepgram key in Settings to start listening.")?;
         self.answer_key()?;
+        if self.state.lock().settings.resume.trim().is_empty() {
+            return Err("Add your resume first, so answers can draw on your experience.".into());
+        }
 
         let settings = {
             let mut st = self.state.lock();
@@ -193,7 +215,7 @@ impl Engine {
                 return Ok(());
             }
             st.transcript = Arc::new(Mutex::new(Transcript::new()));
-            st.answered.clear();
+            st.group = None;
             st.pending = None;
             st.last_notes.clear();
             st.session_started = Some(chrono::Local::now());
@@ -254,6 +276,13 @@ impl Engine {
             stt_task,
         });
         self.prewarm();
+        if settings.fresh_intro().is_none() {
+            // Have the intro ready before "tell me about yourself" comes up.
+            let this = self.clone();
+            async_runtime::spawn(async move {
+                let _ = this.generate_intro().await;
+            });
+        }
         Ok(())
     }
 
@@ -334,56 +363,115 @@ impl Engine {
         let Some(update) = update else { return };
         self.send(UiEvent::Turn { turn: update.turn.clone() });
 
-        if update.turn.speaker != Speaker::Them || !auto {
+        if update.turn.speaker == Speaker::You {
+            // Once you've answered, the next thing they say is a new question.
+            if word_count(&update.turn.text) >= 3 {
+                if let Some(g) = self.state.lock().group.as_mut() {
+                    g.sealed = true;
+                }
+            }
             return;
         }
-        let text = update.turn.full_text();
+
+        let (group_id, text) = self.add_to_group(&update.turn);
+        if !auto {
+            return;
+        }
         if update.closed {
-            self.on_question_complete(update.turn.id, &text);
+            self.on_group_paused(group_id, &text);
         } else {
             let mut st = self.state.lock();
-            if st.answered.contains_key(&update.turn.id) {
-                return;
+            let answered = st.group.as_ref().is_some_and(|g| g.id == group_id && g.answered.is_some());
+            if answered {
+                return; // a continuation is handled when they pause again
             }
             if is_question(&text) {
                 let unchanged = st
                     .pending
                     .as_ref()
-                    .is_some_and(|p| p.turn_id == update.turn.id && p.text == text);
+                    .is_some_and(|p| p.group_id == group_id && p.text == text);
                 if !unchanged {
                     st.pending = Some(Pending {
-                        turn_id: update.turn.id,
+                        group_id,
                         text,
                         since: Instant::now(),
                     });
                 }
-            } else if st.pending.as_ref().is_some_and(|p| p.turn_id == update.turn.id) {
+            } else if st.pending.as_ref().is_some_and(|p| p.group_id == group_id) {
                 st.pending = None;
             }
         }
     }
 
-    fn on_question_complete(self: &Arc<Self>, turn_id: u64, text: &str) {
+    /// Put a turn from the other side into the current question group (or a
+    /// new one) and return the group's id and full text.
+    fn add_to_group(&self, turn: &Turn) -> (u64, String) {
+        let mut st = self.state.lock();
+        let now = Instant::now();
+        let joins = st.group.as_ref().is_some_and(|g| {
+            g.turns.contains(&turn.id) || (!g.sealed && now.duration_since(g.last_activity) <= MERGE_WINDOW)
+        });
+        if !joins {
+            st.next_group += 1;
+            st.group = Some(Group {
+                id: st.next_group,
+                turns: Vec::new(),
+                last_activity: now,
+                sealed: false,
+                answered: None,
+            });
+        }
+        let transcript = st.transcript.clone();
+        let g = st.group.as_mut().expect("group exists");
+        g.last_activity = now;
+        if !g.turns.contains(&turn.id) {
+            g.turns.push(turn.id);
+        }
+        let t = transcript.lock();
+        let text = g
+            .turns
+            .iter()
+            .filter_map(|id| t.turns().iter().find(|x| x.id == *id))
+            .map(|x| x.full_text())
+            .filter(|x| !x.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        (g.id, text)
+    }
+
+    /// The other side paused. Answer the group's question, or re-answer it if
+    /// it grew since we last answered.
+    fn on_group_paused(self: &Arc<Self>, group_id: u64, text: &str) {
         let decision = {
             let mut st = self.state.lock();
-            if st.pending.as_ref().is_some_and(|p| p.turn_id == turn_id) {
+            if st.pending.as_ref().is_some_and(|p| p.group_id == group_id) {
                 st.pending = None;
             }
-            if !is_question(text) {
+            let Some(g) = st.group.as_mut().filter(|g| g.id == group_id) else { return };
+            if !is_question(text) && !is_intro_question(text) {
                 None
             } else {
-                match st.answered.get(&turn_id) {
-                    // The speculative answer already covers what was finally said.
-                    Some(prev) if similarity(prev, text) >= 0.75 => None,
-                    _ => {
-                        st.answered.insert(turn_id, text.to_string());
-                        Some(text.to_string())
+                match &g.answered {
+                    Some((prev, _)) if similarity(prev, text) >= SAME_QUESTION => None,
+                    prev => {
+                        let replaces = prev.as_ref().and_then(|(_, id)| *id);
+                        g.answered = Some((text.to_string(), None));
+                        Some(replaces)
                     }
                 }
             }
         };
-        if let Some(q) = decision {
-            self.fire(AnswerKind::Auto, q, false);
+        if let Some(replaces) = decision {
+            let id = self.answer_question(AnswerKind::Auto, text.to_string(), replaces);
+            self.remember_answer(group_id, id);
+        }
+    }
+
+    fn remember_answer(&self, group_id: u64, answer_id: Option<u64>) {
+        if let Some(g) = self.state.lock().group.as_mut().filter(|g| g.id == group_id) {
+            if let Some((_, id)) = g.answered.as_mut() {
+                *id = answer_id;
+            }
         }
     }
 
@@ -392,22 +480,53 @@ impl Engine {
             let mut st = self.state.lock();
             let speculate = match &st.pending {
                 Some(p) if p.since.elapsed() >= SPECULATE_AFTER => {
-                    let (id, text) = (p.turn_id, p.text.clone());
+                    let (gid, text) = (p.group_id, p.text.clone());
                     st.pending = None;
-                    st.answered.insert(id, text.clone());
-                    Some(text)
+                    match st.group.as_mut().filter(|g| g.id == gid && g.answered.is_none()) {
+                        Some(g) => {
+                            g.answered = Some((text.clone(), None));
+                            Some((gid, text))
+                        }
+                        None => None,
+                    }
                 }
                 _ => None,
             };
             let warm = st.live.is_some() && st.last_llm.elapsed() >= KEEP_WARM_AFTER;
             (speculate, warm)
         };
-        if let Some(q) = speculate {
-            self.fire(AnswerKind::Auto, q, false);
+        if let Some((gid, q)) = speculate {
+            let id = self.answer_question(AnswerKind::Auto, q, None);
+            self.remember_answer(gid, id);
         }
         if warm {
             self.prewarm();
         }
+    }
+
+    /// Answer a question from the other side: instantly from the saved intro
+    /// for "tell me about yourself", otherwise with the AI.
+    fn answer_question(self: &Arc<Self>, kind: AnswerKind, question: String, replaces: Option<u64>) -> Option<u64> {
+        if is_intro_question(&question) {
+            let intro = self.state.lock().settings.fresh_intro().map(str::to_string);
+            if let Some(intro) = intro {
+                return Some(self.show_intro(question, intro, replaces));
+            }
+        }
+        self.fire(kind, question, false, replaces)
+    }
+
+    fn show_intro(&self, question: String, intro: String, replaces: Option<u64>) -> u64 {
+        self.cancel_answer();
+        let id = {
+            let mut st = self.state.lock();
+            st.next_id += 1;
+            st.next_id
+        };
+        self.send(UiEvent::AnswerStart { id, kind: AnswerKind::Intro.as_str(), question, replaces });
+        self.send(UiEvent::AnswerDelta { id, text: intro });
+        self.send(UiEvent::AnswerDone { id, first_word_ms: Some(0), total_ms: 0, cached: true });
+        id
     }
 
     // ----- answers -----------------------------------------------------------
@@ -441,7 +560,7 @@ impl Engine {
         async_runtime::spawn(async move {
             let prompt = Prompt {
                 system: prompts::SYSTEM.into(),
-                context: settings.context.clone(),
+                context: prompts::context_block(&settings),
                 user_text: "(warm-up)".into(),
                 image_b64: None,
             };
@@ -451,17 +570,28 @@ impl Engine {
         });
     }
 
-    /// "Answer now": reply to the latest thing the other side said.
+    /// "Answer now": reply to the latest question from the other side.
     pub fn answer_now(self: &Arc<Self>) {
         let question = {
             let st = self.state.lock();
             let t = st.transcript.lock();
-            t.last_from(Speaker::Them)
-                .map(|turn| turn.full_text())
+            let group_text = st.group.as_ref().map(|g| {
+                g.turns
+                    .iter()
+                    .filter_map(|id| t.turns().iter().find(|x| x.id == *id))
+                    .map(|x| x.full_text())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            });
+            group_text
+                .filter(|q| !q.trim().is_empty())
+                .or_else(|| t.last_from(Speaker::Them).map(|turn| turn.full_text()))
                 .or_else(|| (!t.is_empty()).then(|| "What should I say next?".to_string()))
         };
         match question {
-            Some(q) => self.fire(AnswerKind::Manual, q, false),
+            Some(q) => {
+                self.answer_question(AnswerKind::Manual, q, None);
+            }
             None => self.send(UiEvent::Notice {
                 level: "info",
                 message: "Nothing to answer yet. NarenAI answers what the other side just said.".into(),
@@ -474,11 +604,11 @@ impl Engine {
         if text.is_empty() {
             return;
         }
-        self.fire(AnswerKind::Ask, text, with_screen);
+        self.fire(AnswerKind::Ask, text, with_screen, None);
     }
 
     pub fn explain_screen(self: &Arc<Self>) {
-        self.fire(AnswerKind::Screen, "What's on my screen".into(), true);
+        self.fire(AnswerKind::Screen, "What's on my screen".into(), true, None);
     }
 
     pub fn cancel_answer(&self) {
@@ -489,13 +619,14 @@ impl Engine {
         }
     }
 
-    fn fire(self: &Arc<Self>, kind: AnswerKind, question: String, with_screen: bool) {
+    /// Stream an AI answer. Returns the answer id, or None if it couldn't start.
+    fn fire(self: &Arc<Self>, kind: AnswerKind, question: String, with_screen: bool, replaces: Option<u64>) -> Option<u64> {
         let trigger = Instant::now();
         let key = match self.answer_key() {
             Ok(k) => k,
             Err(message) => {
                 self.send(UiEvent::Notice { level: "warn", message });
-                return;
+                return None;
             }
         };
         self.cancel_answer();
@@ -509,16 +640,15 @@ impl Engine {
         };
 
         let user_text = match kind {
-            AnswerKind::Auto | AnswerKind::Manual => {
-                prompts::suggest_reply(&transcript_text, &question, settings.mode, settings.answer_length)
-            }
+            AnswerKind::Auto | AnswerKind::Manual | AnswerKind::Intro => prompts::suggest_reply(&transcript_text, &question),
             AnswerKind::Ask => prompts::direct_question(&transcript_text, &question, with_screen),
-            AnswerKind::Screen => prompts::about_screen(&transcript_text, settings.mode, settings.answer_length),
+            AnswerKind::Screen => prompts::about_screen(&transcript_text),
         };
         self.send(UiEvent::AnswerStart {
             id,
             kind: kind.as_str(),
             question: question.clone(),
+            replaces,
         });
 
         let this = self.clone();
@@ -540,7 +670,7 @@ impl Engine {
             };
             let prompt = Prompt {
                 system: prompts::SYSTEM.into(),
-                context: settings.context.clone(),
+                context: prompts::context_block(&settings),
                 user_text,
                 image_b64: image,
             };
@@ -567,6 +697,7 @@ impl Engine {
             this.finish(id, ev);
         });
         self.state.lock().answer = Some(AnswerJob { id, handle });
+        Some(id)
     }
 
     fn finish(&self, id: u64, ev: UiEvent) {
@@ -606,7 +737,7 @@ impl Engine {
         let task = async_runtime::spawn(async move {
             let prompt = Prompt {
                 system: prompts::SYSTEM.into(),
-                context: settings.context.clone(),
+                context: prompts::context_block(&settings),
                 user_text: prompts::notes(&transcript_text),
                 image_b64: None,
             };
@@ -626,6 +757,35 @@ impl Engine {
             }
         });
         self.state.lock().notes_task = Some(task);
+    }
+
+    /// Write a fresh intro from the resume and keep it for instant use.
+    pub async fn generate_intro(self: &Arc<Self>) -> Result<String, String> {
+        let key = self.answer_key()?;
+        let settings = self.settings();
+        if settings.resume.trim().is_empty() {
+            return Err("Add your resume first.".into());
+        }
+        let prompt = Prompt {
+            system: prompts::SYSTEM.into(),
+            context: prompts::context_block(&settings),
+            user_text: prompts::intro(),
+            image_b64: None,
+        };
+        let text = Answerer::new(self.http.clone(), &settings.model, key)
+            .complete(&Self::options(&settings, "medium"), &prompt, false)
+            .await
+            .map_err(|e| e.to_string())?
+            .trim()
+            .to_string();
+        let mut st = self.state.lock();
+        // Only keep it if the resume and style didn't change meanwhile.
+        if st.settings.intro_fingerprint() == settings.intro_fingerprint() {
+            st.settings.intro = text.clone();
+            st.settings.intro_source = settings.intro_fingerprint();
+            let _ = settings::save(&self.config_dir, &st.settings);
+        }
+        Ok(text)
     }
 
     /// Write the transcript (and notes, if any) to a Markdown file.
@@ -739,31 +899,80 @@ mod tests {
         assert_eq!(v["firstWordMs"], 640);
     }
 
+    fn starts(events: &[UiEvent]) -> Vec<(u64, String, Option<u64>)> {
+        events
+            .iter()
+            .filter_map(|e| match e {
+                UiEvent::AnswerStart { id, kind, replaces, .. } => Some((*id, kind.to_string(), *replaces)),
+                _ => None,
+            })
+            .collect()
+    }
+
     #[test]
     fn interim_question_becomes_pending_and_closed_statement_does_not_fire() {
         let (e, events) = engine();
         e.on_stt(transcript_ev(0, "so how does pricing work", false, false));
         assert!(e.state.lock().pending.is_some());
         e.on_stt(transcript_ev(0, "We shipped it last week.", true, true));
-        // Statement closed the turn: pending cleared, nothing fired (no key → no notice either).
         assert!(e.state.lock().pending.is_none());
         let evs = events.lock();
         assert!(evs.iter().any(|ev| matches!(ev, UiEvent::Turn { .. })));
-        assert!(!evs.iter().any(|ev| matches!(ev, UiEvent::AnswerStart { .. })));
+        assert!(starts(&evs).is_empty());
     }
 
     #[test]
-    fn closed_question_is_recorded_once() {
+    fn question_is_answered_when_they_pause() {
         let (e, _events) = engine();
-        e.on_stt(transcript_ev(0, "What is your timeline for launch?", true, true));
+        e.on_stt(transcript_ev(0, "Can you explain the activity lifecycle in Android?", true, true));
         let st = e.state.lock();
-        assert_eq!(st.answered.len(), 1);
+        let g = st.group.as_ref().unwrap();
+        assert_eq!(g.answered.as_ref().unwrap().0, "Can you explain the activity lifecycle in Android?");
+    }
+
+    #[test]
+    fn continuation_after_a_short_pause_merges_into_one_question() {
+        let (e, _events) = engine();
+        e.on_stt(transcript_ev(0, "Can you explain the activity lifecycle?", true, true));
+        let first = e.state.lock().group.as_ref().unwrap().id;
+        // They keep talking a moment later: same question, now longer.
+        e.on_stt(transcript_ev(0, "Especially what happens on rotation and with fragments", true, true));
+        let st = e.state.lock();
+        let g = st.group.as_ref().unwrap();
+        assert_eq!(g.id, first, "same group");
+        assert_eq!(g.turns.len(), 2);
+        assert!(g.answered.as_ref().unwrap().0.ends_with("with fragments"));
+    }
+
+    #[test]
+    fn your_reply_starts_a_new_question() {
+        let (e, _events) = engine();
+        e.on_stt(transcript_ev(0, "What is a coroutine?", true, true));
+        let first = e.state.lock().group.as_ref().unwrap().id;
+        e.on_stt(transcript_ev(1, "So basically it's a lightweight thread managed by the runtime", true, true));
+        e.on_stt(transcript_ev(0, "And how is it different from RxJava?", true, true));
+        assert_ne!(e.state.lock().group.as_ref().unwrap().id, first);
     }
 
     #[test]
     fn your_own_questions_are_not_auto_answered() {
         let (e, _events) = engine();
         e.on_stt(transcript_ev(1, "What is your timeline for launch?", true, true));
-        assert!(e.state.lock().answered.is_empty());
+        assert!(e.state.lock().group.is_none());
+    }
+
+    #[test]
+    fn intro_question_is_answered_instantly_from_saved_intro() {
+        let (e, events) = engine();
+        {
+            let mut st = e.state.lock();
+            st.settings.resume = "Android engineer".into();
+            st.settings.intro = "Hi, I'm Yash, an Android engineer…".into();
+            st.settings.intro_source = st.settings.intro_fingerprint();
+        }
+        e.on_stt(transcript_ev(0, "Let's start. Tell me about yourself.", true, true));
+        let evs = events.lock();
+        assert_eq!(starts(&evs), vec![(1, "intro".to_string(), None)]);
+        assert!(evs.iter().any(|ev| matches!(ev, UiEvent::AnswerDone { first_word_ms: Some(0), .. })));
     }
 }

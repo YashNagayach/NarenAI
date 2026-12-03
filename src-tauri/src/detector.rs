@@ -65,6 +65,20 @@ fn last_clause(s: &str) -> &str {
     }
 }
 
+const INTRO: &[&str] = &[
+    "tell me about yourself", "tell us about yourself", "introduce yourself", "your introduction",
+    "brief introduction", "quick introduction", "short introduction", "a bit about yourself",
+    "little bit about yourself", "little about yourself", "walk me through your background",
+    "walk us through your background", "walk me through your resume", "walk me through your profile",
+    "tell me about your background", "tell me something about yourself", "about your background",
+];
+
+/// "Tell me about yourself" and friends: answered from the saved intro.
+pub fn is_intro_question(text: &str) -> bool {
+    let t = normalize(text);
+    INTRO.iter().any(|p| t.contains(p))
+}
+
 pub fn word_count(text: &str) -> usize {
     text.split_whitespace().count()
 }
@@ -141,6 +155,14 @@ mod tests {
         ] {
             assert!(!is_question(s), "should ignore: {s}");
         }
+    }
+
+    #[test]
+    fn detects_intro_questions() {
+        assert!(is_intro_question("So, to start, can you tell me about yourself?"));
+        assert!(is_intro_question("Please give a brief introduction"));
+        assert!(is_intro_question("walk me through your background"));
+        assert!(!is_intro_question("Tell me about your last project"));
     }
 
     #[test]

@@ -20,17 +20,23 @@ describe("store", () => {
   });
 
   it("streams answers newest-first", () => {
-    let s = reduce(initialState, { type: "answerStart", id: 1, kind: "auto", question: "q1" });
+    let s = reduce(initialState, { type: "answerStart", id: 1, kind: "auto", question: "q1", replaces: null });
     s = reduce(s, { type: "answerDelta", id: 1, text: "Hel" });
     s = reduce(s, { type: "answerDelta", id: 1, text: "lo" });
     s = reduce(s, { type: "answerDone", id: 1, firstWordMs: 640, totalMs: 1500, cached: true });
-    s = reduce(s, { type: "answerStart", id: 2, kind: "manual", question: "q2" });
+    s = reduce(s, { type: "answerStart", id: 2, kind: "manual", question: "q2", replaces: null });
     expect(s.answers.map((a) => a.id)).toEqual([2, 1]);
     expect(s.answers[1]).toMatchObject({ text: "Hello", status: "done", firstWordMs: 640 });
   });
 
+  it("replaces the answer to a question that grew", () => {
+    let s = reduce(initialState, { type: "answerStart", id: 1, kind: "auto", question: "Explain X?", replaces: null });
+    s = reduce(s, { type: "answerStart", id: 2, kind: "auto", question: "Explain X? Especially Y", replaces: 1 });
+    expect(s.answers.map((a) => a.id)).toEqual([2]);
+  });
+
   it("marks only streaming answers as cancelled", () => {
-    let s = reduce(initialState, { type: "answerStart", id: 1, kind: "auto", question: "q" });
+    let s = reduce(initialState, { type: "answerStart", id: 1, kind: "auto", question: "q", replaces: null });
     s = reduce(s, { type: "answerCancelled", id: 1 });
     expect(s.answers[0]!.status).toBe("cancelled");
   });
@@ -44,7 +50,7 @@ describe("store", () => {
   });
 
   it("clears the previous call when a new one starts", () => {
-    let s = reduce(initialState, { type: "answerStart", id: 1, kind: "auto", question: "q" });
+    let s = reduce(initialState, { type: "answerStart", id: 1, kind: "auto", question: "q", replaces: null });
     s = reduce(s, { type: "transcriptCleared" });
     expect(s.answers).toHaveLength(0);
   });
