@@ -43,6 +43,9 @@ pub struct SttConfig {
     pub key_terms: Vec<String>,
     /// Streaming endpoint; `DEEPGRAM_URL` in production.
     pub endpoint: String,
+    /// Opt out of Deepgram's Model Improvement Program, so call audio isn't
+    /// kept to train its models (Deepgram may charge a higher rate).
+    pub opt_out_of_training: bool,
 }
 
 pub const DEEPGRAM_URL: &str = "wss://api.deepgram.com/v1/listen";
@@ -73,6 +76,9 @@ pub fn build_url(cfg: &SttConfig) -> String {
                     cfg.language.trim()
                 },
             );
+        if cfg.opt_out_of_training {
+            q.append_pair("mip_opt_out", "true");
+        }
         for term in cfg.key_terms.iter().take(50) {
             let term = term.trim();
             if !term.is_empty() {
@@ -344,7 +350,9 @@ mod tests {
             language: "en".into(),
             key_terms: vec!["Kubernetes".into(), "Acme Corp".into()],
             endpoint: DEEPGRAM_URL.into(),
+            opt_out_of_training: true,
         });
+        assert!(url.contains("mip_opt_out=true"));
         assert!(url.starts_with("wss://api.deepgram.com/v1/listen?"));
         assert!(url.contains("channels=2"));
         assert!(url.contains("multichannel=true"));
@@ -352,6 +360,15 @@ mod tests {
         assert!(url.contains("keyterm=Kubernetes"));
         assert!(url.contains("keyterm=Acme+Corp"));
         assert!(url.contains("model=nova-3"));
+        let shared = build_url(&SttConfig {
+            api_key: "k".into(),
+            language: "hi".into(),
+            key_terms: vec![],
+            endpoint: DEEPGRAM_URL.into(),
+            opt_out_of_training: false,
+        });
+        assert!(!shared.contains("mip_opt_out"));
+        assert!(shared.contains("language=hi"));
     }
 
     #[test]

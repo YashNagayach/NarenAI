@@ -8,7 +8,9 @@ NarenAI listens to both sides of a call, transcribes them live, and shows a natu
 - **Coding answers in an editor view.** Problem, approach and intuition, then syntax-highlighted code with a comment on every line, then time and space complexity, in the language being discussed in the call.
 - **Floating see-through panel.** Opens centred at 30% × 80% of the screen; resize it, move it, and set its opacity and text size. Always dark.
 - **Fast.** Native Rust audio, a two-channel streaming transcript, instant answers as soon as a question ends, and a pre-warmed prompt cache. Each answer shows how long its first words took.
-- **Small and private.** Tauri shell with a Rust core. Keys live in the OS keychain, audio never touches the web layer, and transcripts are saved only on your computer.
+- **Live help, one click away.** Recap, Questions to ask, Fact check, and a typed Ask with *Think harder*. In Manual mode, every question they ask becomes a chip you can answer on its own.
+- **Private by default.** No account and no NarenAI server, Deepgram's training opt-out on, OpenAI `store: false`, Pause and Clear during a call, auto-stop after 10 quiet minutes, and saved calls kept only on your computer for 30 days (or not at all). See [docs/PRIVACY.md](docs/PRIVACY.md).
+- **Small.** Tauri shell with a Rust core. Keys live in the OS keychain and audio never touches the web layer.
 
 <p>
   <img src="docs/screenshots/live.png" width="300" alt="Live interview answer on the see-through panel">
@@ -16,6 +18,8 @@ NarenAI listens to both sides of a call, transcribes them live, and shows a natu
 </p>
 
 > **New here?** [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) walks you through downloading the installer, getting API keys and running a test call, step by step.
+>
+> **How NarenAI compares** with ParakeetAI's privacy page and Cluely's Live Insights, feature by feature: [docs/FEATURE_COMPARISON.md](docs/FEATURE_COMPARISON.md).
 
 ---
 
@@ -32,9 +36,12 @@ NarenAI listens to both sides of a call, transcribes them live, and shows a natu
 | Answer the last question now | ⌘⇧↩ | Ctrl+Shift+Enter |
 | Show / hide NarenAI | ⌘⇧Space | Ctrl+Shift+Space |
 | Switch Auto / Manual answers | ⌘⇧. | Ctrl+Shift+. |
+| Answer now, when NarenAI is focused | Tab | Tab |
+| Ask NarenAI | ⌘Enter | Ctrl+Enter |
+| Clear the conversation so far | ⌘R | Ctrl+R |
 | Stop a streaming answer | Esc | Esc |
 
-During a call the panel shows only the current answer, the last thing they said, the transcript toggle and mic pause. The **Auto / Manual** button at the top switches answering mode in one click. In **Manual** a big **Answer now** button appears; nothing is answered until you press it, and it then answers everything they asked since you last spoke, so long pauses mid-question don't trigger an early answer. Press **End** to finish, then **Generate Summary/Feedback** for a personal review (by your first name): summary, every question asked, what you did well and where you can improve. **Download now** writes it as a Word file to Downloads (Google Docs opens it directly); **Copy** copies it.
+During a call the panel shows the current answer, the last thing they said, a row of one-click helpers (**Recap**, **Questions to ask**, **Fact check**, **Ask…**, **Clear**), and the transcript, **Pause** and mic buttons. The **Auto / Manual** button at the top switches answering mode in one click. In **Manual** a big **Answer now** button appears; nothing is answered until you press it, and it then answers everything they asked since you last spoke, so long pauses mid-question don't trigger an early answer. Press **End** to finish, then **Generate Summary/Feedback** for a personal review (by your first name): summary, every question asked, what you did well, where you can improve, and a thank-you email to send. **Continue this call** picks up where you left off, and **Past calls** lets you reread, download or delete earlier calls. **Download now** writes it as a Word file to Downloads (Google Docs opens it directly); **Copy** copies it.
 
 **Permissions on macOS:** the first time you start, macOS asks for *Microphone* and *System Audio Recording* access. Capturing the other side needs macOS 14.6 or later; on older versions NarenAI hears only your microphone and tells you so.
 
@@ -46,7 +53,7 @@ During a call the panel shows only the current answer, the last thing they said,
 
 ```
 ┌──────────────────────── Tauri 2 window (React, strict CSP) ────────────────────────┐
-│ Onboarding · Live view · Feedback · Settings ← typed events ("narenai") / 14 cmds  │
+│ Onboarding · Live view · Feedback · Past calls · Settings ← events / 22 commands   │
 └────────────────────────────────────────────┬───────────────────────────────────────┘
                                              │  no audio, no keys, no network here
 ┌────────────────────────────── Rust core (src-tauri/src) ───────────────────────────┐
@@ -63,6 +70,7 @@ During a call the panel shows only the current answer, the last thing they said,
 │           streaming,                                                                │
 │           cached system+context prefix, pre-warm (max_tokens: 0) at start and       │
 │           every 4.5 min, refusal fallbacks, one retry on transient errors           │
+│ history   saved calls (local only), retention clean-up, safe delete                 │
 │ secrets   OS keychain        settings  JSON in app config dir                       │
 └─────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -80,7 +88,7 @@ Time-to-answer in this category is dominated by end-of-speech detection and the 
 ### Security
 NarenAI applies the specific lessons from the public Cluely audit (see [`docs/COMPETITOR_ANALYSIS.md`](docs/COMPETITOR_ANALYSIS.md)):
 - **Navigation lock:** the webview may only load NarenAI's own pages (`on_navigation`); new windows are denied.
-- **No generic IPC bridge:** 14 explicit commands. The webview's capabilities are just events, two window controls and two allow-listed console URLs.
+- **No generic IPC bridge:** 22 explicit commands. The webview's capabilities are just events, two window controls and two allow-listed console URLs.
 - **Model output can't navigate:** Markdown is rendered to React elements by a small parser that turns links into plain text.
 - **Prompt-injection guard:** the system prompt treats the transcript as data, and the model is told never to output links.
 - **Strict CSP** and a frozen prototype. Keys stay in the keychain and in Rust.
@@ -104,8 +112,8 @@ npm run dev              # UI only, in a browser, with a scripted demo backend
 Tests:
 
 ```bash
-npm run typecheck && npm test                          # frontend: store, markdown, streaming pace (22 tests)
-cd src-tauri && cargo test                             # Rust: 70 unit + 8 integration tests
+npm run typecheck && npm test                          # frontend: store, markdown, streaming pace, saved calls (26 tests)
+cd src-tauri && cargo test                             # Rust: 82 unit + 8 integration tests
 cargo clippy --all-targets -- -D warnings
 ```
 

@@ -52,6 +52,8 @@ pub fn build_body(opts: &RequestOptions, prompt: &Prompt, live: bool) -> Value {
         "max_completion_tokens": opts.max_tokens,
         "reasoning_effort": reasoning_effort(&opts.model, live),
         "prompt_cache_key": "narenai",
+        // Don't keep completions on OpenAI's side for evals/distillation.
+        "store": false,
         "messages": [
             {"role": "developer", "content": prompt.system},
             {"role": "developer", "content": context},
@@ -304,6 +306,7 @@ mod tests {
         assert!(b.get("max_tokens").is_none(), "deprecated");
         assert!(b.get("temperature").is_none());
         assert!(b.get("service_tier").is_none());
+        assert_eq!(b["store"], false);
     }
 
     #[test]

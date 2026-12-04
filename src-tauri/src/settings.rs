@@ -34,6 +34,25 @@ pub enum TextSize {
     Large,
 }
 
+/// Languages Deepgram nova-3 transcribes live: (code, label). "multi" follows
+/// speakers who switch between English and other supported languages.
+pub const CALL_LANGUAGES: &[(&str, &str)] = &[
+    ("en", "English"),
+    ("multi", "Mixed (switches language)"),
+    ("hi", "Hindi"),
+    ("es", "Spanish"),
+    ("fr", "French"),
+    ("de", "German"),
+    ("pt", "Portuguese"),
+    ("it", "Italian"),
+    ("nl", "Dutch"),
+    ("ru", "Russian"),
+    ("ja", "Japanese"),
+];
+
+/// How long saved calls are kept; 0 means until you delete them.
+pub const KEEP_DAYS_CHOICES: &[u32] = &[1, 7, 30, 90, 0];
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -55,6 +74,18 @@ pub struct Settings {
     pub overlay_opacity: f32,
     pub text_size: TextSize,
     pub onboarded: bool,
+    /// Language spoken on calls (a `CALL_LANGUAGES` code).
+    pub call_language: String,
+    /// Language for answers and reviews; empty means the language of the call.
+    pub answer_language: String,
+    /// Save each call's transcript and review on this computer.
+    pub save_history: bool,
+    /// Delete saved calls older than this many days (0: keep until deleted).
+    pub keep_days: u32,
+    /// Ask Deepgram not to use call audio to improve its models (`mip_opt_out`).
+    pub opt_out_of_training: bool,
+    /// Stop listening after 10 minutes with nobody speaking.
+    pub auto_stop: bool,
 }
 
 impl Default for Settings {
@@ -71,6 +102,12 @@ impl Default for Settings {
             overlay_opacity: 0.6,
             text_size: TextSize::Medium,
             onboarded: false,
+            call_language: "en".into(),
+            answer_language: String::new(),
+            save_history: true,
+            keep_days: 30,
+            opt_out_of_training: true,
+            auto_stop: true,
         }
     }
 }
@@ -92,6 +129,9 @@ impl Settings {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         self.resume.trim().hash(&mut h);
         ANSWER_STYLE.hash(&mut h);
+        if !self.answer_language.is_empty() {
+            self.answer_language.hash(&mut h);
+        }
         h.finish()
     }
 
@@ -111,6 +151,17 @@ impl Settings {
         }
         self.overlay_opacity = self.overlay_opacity.clamp(0.3, 1.0);
         truncate(&mut self.resume, 60_000);
+        if !CALL_LANGUAGES.iter().any(|(c, _)| *c == self.call_language) {
+            self.call_language = "en".into();
+        }
+        let answer_ok = self.answer_language.is_empty()
+            || CALL_LANGUAGES.iter().any(|(c, _)| *c == self.answer_language && *c != "multi");
+        if !answer_ok {
+            self.answer_language.clear();
+        }
+        if !KEEP_DAYS_CHOICES.contains(&self.keep_days) {
+            self.keep_days = 30;
+        }
         // A new resume means a fresh start: the old intro no longer applies.
         if self.fresh_intro().is_none() {
             self.intro.clear();
@@ -222,6 +273,23 @@ mod tests {
         .sanitized();
         assert_eq!(s.model, crate::llm::DEFAULT_MODEL);
         assert_eq!(s.overlay_opacity, 1.0);
+    }
+
+    #[test]
+    fn privacy_defaults_and_unknown_languages() {
+        let d = Settings::default();
+        assert!(d.opt_out_of_training && d.auto_stop && d.save_history);
+        assert_eq!(d.keep_days, 30);
+        let s = Settings {
+            call_language: "xx".into(),
+            answer_language: "multi".into(),
+            keep_days: 12,
+            ..Default::default()
+        }
+        .sanitized();
+        assert_eq!(s.call_language, "en");
+        assert_eq!(s.answer_language, "");
+        assert_eq!(s.keep_days, 30);
     }
 
     #[test]

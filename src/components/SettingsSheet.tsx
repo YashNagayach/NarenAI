@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { backend, errorText } from "../lib/api";
+import { useWindowKey } from "../lib/useWindowKey";
 import type { Bootstrap, Settings, TextSize } from "../lib/types";
 import { KeyField } from "./KeyField";
 import { ResumeInput } from "./ResumeInput";
-import { X } from "./icons";
+import { Trash, X } from "./icons";
 
 function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
   return (
@@ -35,6 +37,22 @@ export function SettingsSheet({
     setS((cur) => (cur.autoAnswer === boot.settings.autoAnswer ? cur : { ...cur, autoAnswer: boot.settings.autoAnswer }));
   }, [boot.settings.autoAnswer]);
   const timer = useRef<number | undefined>(undefined);
+  const [deleteState, setDeleteState] = useState<"idle" | "confirm" | string>("idle");
+  const deleteAll = async () => {
+    if (deleteState !== "confirm") {
+      setDeleteState("confirm");
+      return;
+    }
+    try {
+      const n = await backend.deleteAllCalls();
+      setDeleteState(n === 1 ? "Deleted 1 call" : `Deleted ${n} calls`);
+    } catch (e) {
+      onWarning(errorText(e));
+      setDeleteState("idle");
+    }
+  };
+  const mod = boot.platform === "macos" ? "⌘" : "Ctrl+";
+  const keepLabel = (d: number) => (d === 0 ? "Until I delete them" : d === 1 ? "1 day" : `${d} days`);
   const closeRef = useRef<HTMLButtonElement>(null);
   const keySaved = async (w: string | null) => {
     if (w) onWarning(w);
@@ -42,11 +60,7 @@ export function SettingsSheet({
   };
 
   useEffect(() => closeRef.current?.focus(), []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useWindowKey((e) => e.key === "Escape" && onClose());
 
   /** Apply immediately in the UI; persist after typing pauses. */
   const update = (patch: Partial<Settings>, immediate = false) => {
@@ -83,7 +97,7 @@ export function SettingsSheet({
             <h3>Answers</h3>
             <Toggle
               label="Answer automatically"
-              hint={`When the other side finishes a question. Off (manual): press Answer now once they've finished, even after long pauses. You can also switch with the Auto/Manual button at the top or ${boot.shortcuts.mode}.`}
+              hint={`When the other side finishes a question. Off (manual): press Answer now once they've finished, even after long pauses. Switch any time with the Auto/Manual button at the top or with ${boot.shortcuts.mode} anywhere.`}
               checked={s.autoAnswer}
               onChange={(autoAnswer) => update({ autoAnswer }, true)}
             />
@@ -105,6 +119,77 @@ export function SettingsSheet({
               checked={s.turbo}
               onChange={(turbo) => update({ turbo }, true)}
             />
+          </section>
+
+          <section>
+            <h3>Language</h3>
+            <label className="field">
+              <span>Language spoken on calls</span>
+              <select value={s.callLanguage} onChange={(e) => update({ callLanguage: e.target.value }, true)}>
+                {boot.languages.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+              <span className="field-hint">Used for transcription. Takes effect from your next call.</span>
+            </label>
+            <label className="field">
+              <span>Answer in</span>
+              <select value={s.answerLanguage} onChange={(e) => update({ answerLanguage: e.target.value }, true)}>
+                <option value="">The language of the call</option>
+                {boot.languages
+                  .filter((l) => l.code !== "multi")
+                  .map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          </section>
+
+          <section>
+            <h3>Privacy</h3>
+            <Toggle
+              label="Save calls on this computer"
+              hint="Keeps each call's transcript and review in Past calls. Off: nothing from a call is written to disk."
+              checked={s.saveHistory}
+              onChange={(saveHistory) => update({ saveHistory }, true)}
+            />
+            {s.saveHistory && (
+              <label className="field">
+                <span>Keep saved calls for</span>
+                <select value={s.keepDays} onChange={(e) => update({ keepDays: Number(e.target.value) }, true)}>
+                  {boot.keepDaysChoices.map((d) => (
+                    <option key={d} value={d}>
+                      {keepLabel(d)}
+                    </option>
+                  ))}
+                </select>
+                <span className="field-hint">Older calls are deleted automatically.</span>
+              </label>
+            )}
+            <Toggle
+              label="Don't let Deepgram train on my calls"
+              hint="Opts out of Deepgram's model improvement program, so your audio is kept only as long as needed to transcribe it. Deepgram may charge a higher rate for opted-out audio."
+              checked={s.optOutOfTraining}
+              onChange={(optOutOfTraining) => update({ optOutOfTraining }, true)}
+            />
+            <Toggle
+              label="Stop listening after 10 quiet minutes"
+              hint="Ends the session if nobody speaks for 10 minutes, so NarenAI never keeps listening after a call."
+              checked={s.autoStop}
+              onChange={(autoStop) => update({ autoStop }, true)}
+            />
+            <button
+              className={`ghost small danger-text ${deleteState === "confirm" ? "confirm" : ""}`}
+              onClick={() => void deleteAll()}
+              onBlur={() => deleteState === "confirm" && setDeleteState("idle")}
+            >
+              <Trash width={13} height={13} />
+              {deleteState === "idle" ? "Delete all saved calls" : deleteState === "confirm" ? "Delete everything? Click again" : deleteState}
+            </button>
           </section>
 
           <section>
@@ -157,6 +242,18 @@ export function SettingsSheet({
               <dd>
                 <kbd>{boot.shortcuts.mode}</kbd>
               </dd>
+              <dt>During a call, in NarenAI: answer now</dt>
+              <dd>
+                <kbd>Tab</kbd>
+              </dd>
+              <dt>Ask NarenAI</dt>
+              <dd>
+                <kbd>{mod}Enter</kbd>
+              </dd>
+              <dt>Clear the conversation so far</dt>
+              <dd>
+                <kbd>{mod}R</kbd>
+              </dd>
             </dl>
           </section>
 
@@ -169,9 +266,9 @@ export function SettingsSheet({
           </section>
 
           <p className="fineprint">
-            During a call, audio is sent to Deepgram for transcription (long silences are skipped) and text goes to OpenAI for answers.
-            Your resume is read on this computer; only its text is sent with each request. Transcripts and reviews are saved on this
-            computer. NarenAI {boot.version}
+            NarenAI has no account and no server of its own. During a call, audio goes straight from this computer to Deepgram for
+            transcription (long silences and paused time are never sent) and text goes to OpenAI for answers, using your own keys. OpenAI
+            is asked not to store answers. Keys stay in your system keychain; saved calls stay on this computer. NarenAI {boot.version}
           </p>
         </div>
       </aside>

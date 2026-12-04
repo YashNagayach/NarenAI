@@ -248,6 +248,7 @@ async fn deepgram_client_streams_audio_and_receives_transcripts() {
         api_key: "dg-test".into(),
         language: "en".into(),
         key_terms: vec!["Contoso".into()],
+        opt_out_of_training: true,
         endpoint,
     };
     let client = tokio::spawn(stt::run(cfg, audio_rx, ev_tx, st_tx));
@@ -294,6 +295,7 @@ async fn deepgram_bad_key_fails_fast_with_clear_message() {
         api_key: "bad".into(),
         language: "en".into(),
         key_terms: vec![],
+        opt_out_of_training: true,
         endpoint,
     };
     tokio::time::timeout(Duration::from_secs(5), stt::run(cfg, audio_rx, ev_tx, st_tx))

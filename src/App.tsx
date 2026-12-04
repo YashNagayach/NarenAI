@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { backend, errorText, publishLevels } from "./lib/api";
 import { initialState, reduce, type AppState } from "./lib/store";
 import { toPlainText } from "./lib/markdown";
-import type { Bootstrap, Settings } from "./lib/types";
+import type { Bootstrap, QuickAction, Settings } from "./lib/types";
 import { AnswerCard, EarlierAnswers } from "./components/AnswerCard";
 import { Markdown } from "./components/Markdown";
 import { IntroCard } from "./components/IntroCard";
@@ -10,7 +10,9 @@ import { MIN_RESUME_WORDS, ResumeInput, wordCount } from "./components/ResumeInp
 import { Onboarding } from "./components/Onboarding";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { TranscriptView } from "./components/TranscriptView";
-import { Check, Copy, Gear, Lines, Mic, MicOff, Minus, Pin, Spark, X } from "./components/icons";
+import { Bolt, Check, Clock, Copy, Gear, Lines, Mic, MicOff, Minus, Pause, Pin, Play, Send, Spark, X } from "./components/icons";
+import { HistorySheet } from "./components/HistorySheet";
+import { useWindowKey } from "./lib/useWindowKey";
 import { NeuralLoader } from "./components/NeuralLoader";
 
 const reducer = (s: AppState, a: Parameters<typeof reduce>[1]) => reduce(s, a);
@@ -33,6 +35,7 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [state, dispatch] = useReducer(reducer, initialState);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -112,10 +115,11 @@ export default function App() {
       {needsSetup ? (
         <Onboarding boot={boot} onKeysChanged={refresh} onDone={saveSettings} onWarning={warn} />
       ) : (
-        <Main state={state} boot={boot} onSettings={saveSettings} onRefresh={refresh} warn={warn} />
+        <Main state={state} boot={boot} onSettings={saveSettings} onRefresh={refresh} warn={warn} onHistory={() => setHistoryOpen(true)} />
       )}
 
       <button className="resize-grip" aria-label="Resize" title="Drag to resize" onMouseDown={() => void backend.startResize()} />
+      {historyOpen && <HistorySheet boot={boot} onClose={() => setHistoryOpen(false)} onWarning={warn} />}
       {settingsOpen && (
         <SettingsSheet
           boot={boot}
@@ -145,7 +149,9 @@ function TopBar({
   const live = state.session === "live" || state.session === "reconnecting" || state.session === "connecting";
   const elapsed = useElapsed(state.startedAt, live ? null : state.endedAt);
   const label =
-    state.session === "live"
+    state.session === "live" && state.paused
+      ? `Paused · ${elapsed}`
+      : state.session === "live"
       ? elapsed
       : state.session === "connecting"
         ? "Connecting"
@@ -159,7 +165,7 @@ function TopBar({
         NarenAI
       </span>
       {showControls && (
-        <span className="status" data-state={state.session} title={state.sessionMessage ?? undefined}>
+        <span className="status" data-state={state.paused && state.session === "live" ? "paused" : state.session} title={state.sessionMessage ?? undefined}>
           <i />
           {label}
         </span>
@@ -232,28 +238,26 @@ function Main({
   onSettings,
   onRefresh,
   warn,
+  onHistory,
 }: {
   state: AppState;
   boot: Bootstrap;
   onSettings: (s: Settings) => Promise<void>;
   onRefresh: () => Promise<void>;
   warn: (m: string) => void;
+  onHistory: () => void;
 }) {
   const active = state.session === "connecting" || state.session === "live" || state.session === "reconnecting";
   const ended = !active && state.endedAt !== null && state.turns.length > 0;
 
   // Esc stops a streaming answer anywhere in the app.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && state.answers[0]?.status === "streaming") void backend.cancelAnswer();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [state.answers]);
+  useWindowKey((e) => {
+    if (e.key === "Escape" && state.answers[0]?.status === "streaming") void backend.cancelAnswer();
+  });
 
   if (active) return <LiveView state={state} boot={boot} warn={warn} />;
-  if (ended) return <EndView state={state} warn={warn} />;
-  return <IdleView state={state} boot={boot} onSettings={onSettings} onRefresh={onRefresh} warn={warn} />;
+  if (ended) return <EndView state={state} warn={warn} onHistory={onHistory} />;
+  return <IdleView state={state} boot={boot} onSettings={onSettings} onRefresh={onRefresh} warn={warn} onHistory={onHistory} />;
 }
 
 function IdleView({
@@ -262,12 +266,14 @@ function IdleView({
   onSettings,
   onRefresh,
   warn,
+  onHistory,
 }: {
   state: AppState;
   boot: Bootstrap;
   onSettings: (s: Settings) => Promise<void>;
   onRefresh: () => Promise<void>;
   warn: (m: string) => void;
+  onHistory: () => void;
 }) {
   const [starting, setStarting] = useState(false);
   const [draft, setDraft] = useState(boot.settings.resume);
@@ -332,19 +338,72 @@ function IdleView({
           <kbd>{boot.shortcuts.mode}</kbd>
         </dd>
       </dl>
+      <button className="ghost small history-link" onClick={onHistory}>
+        <Clock width={13} height={13} /> Past calls
+      </button>
       <p className="fineprint center">
-        NarenAI never joins the call, but it's a normal window: it shows up if you share your whole screen.
+        NarenAI never joins the call: no bot, no browser extension, no virtual audio driver. It's a normal window, so it shows up if you share your whole
+        screen.
       </p>
     </main>
   );
 }
 
+const ACTIONS: Array<[QuickAction, string, string]> = [
+  ["recap", "Recap", "A quick recap of the call so far"],
+  ["followUps", "Questions to ask", "Smart questions you could ask them now"],
+  ["factCheck", "Fact check", "Check recent claims, including yours"],
+];
+
+function isTyping(e: KeyboardEvent) {
+  const el = e.target as HTMLElement | null;
+  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+}
+
 function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; warn: (m: string) => void }) {
   const [muted, setMuted] = useState(false);
   const [showTranscript, setShowTranscript] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [thinkHarder, setThinkHarder] = useState(false);
+  const askRef = useRef<HTMLInputElement>(null);
   const [latest, ...earlier] = state.answers;
-  const call = (p: Promise<void>) => p.catch((e) => warn(errorText(e)));
+  const call = useCallback((p: Promise<unknown>) => p.catch((e) => warn(errorText(e))), [warn]);
   const lastHeard = [...state.turns].reverse().find((t) => t.speaker === "them" && (t.text || t.interim));
+  const manual = !boot.settings.autoAnswer;
+  const paused = state.paused;
+  const mod = boot.platform === "macos" ? "⌘" : "Ctrl+";
+
+  const clear = useCallback(() => {
+    void call(backend.clearContext());
+  }, [call]);
+
+  const submit = () => {
+    const text = draft.trim();
+    if (!text) return;
+    void call(backend.ask(text, thinkHarder));
+    setDraft("");
+    setAsking(false);
+  };
+
+  // In-window keys: Tab answers, Cmd/Ctrl+Enter opens Ask, Cmd/Ctrl+R clears.
+  useWindowKey((e) => {
+    const primary = boot.platform === "macos" ? e.metaKey : e.ctrlKey;
+    if (primary && e.key.toLowerCase() === "r") {
+      e.preventDefault(); // never reload the app
+      clear();
+    } else if (primary && e.key === "Enter" && !e.shiftKey && !isTyping(e)) {
+      e.preventDefault();
+      setAsking(true);
+    } else if (e.key === "Tab" && !e.shiftKey && !primary && !e.altKey && !isTyping(e) && !document.querySelector(".sheet")) {
+      e.preventDefault();
+      void call(backend.answerNow());
+    }
+  });
+
+  useEffect(() => {
+    if (asking) askRef.current?.focus();
+  }, [asking]);
 
   return (
     <main className="live">
@@ -355,13 +414,27 @@ function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; war
           <div className="listening">
             <p className="listening-label">
               <i />
-              {state.session === "live" ? "Listening" : "Connecting"}
+              {paused ? "Paused" : state.session === "live" ? "Listening" : "Connecting"}
             </p>
-            {!boot.settings.autoAnswer && <p className="field-hint center">Automatic answers are off. Press Answer now.</p>}
+            {paused ? (
+              <p className="field-hint center">Nothing is being captured. Press Resume to listen again.</p>
+            ) : (
+              manual && <p className="field-hint center">Manual: press Answer now once they've finished asking.</p>
+            )}
           </div>
         )}
         <EarlierAnswers answers={earlier} />
       </section>
+
+      {manual && state.pending.length > 0 && (
+        <div className="chips pending" aria-label="Questions they asked">
+          {state.pending.map((q) => (
+            <button key={q.id} className="chip question" onClick={() => void call(backend.answerTurn(q.id))} title="Answer just this question">
+              {q.text}
+            </button>
+          ))}
+        </div>
+      )}
 
       {showTranscript ? (
         <TranscriptView turns={state.turns} emptyHint="The conversation will appear here." />
@@ -374,30 +447,82 @@ function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; war
         )
       )}
 
-      <footer className="dock">
-        {boot.settings.autoAnswer ? (
+      {asking ? (
+        <form
+          className="ask-bar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <input
+            ref={askRef}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                setAsking(false);
+              }
+            }}
+            placeholder="Ask NarenAI anything…"
+            aria-label="Ask NarenAI"
+          />
+          <button
+            type="button"
+            className={`icon ${thinkHarder ? "active" : ""}`}
+            onClick={() => setThinkHarder(!thinkHarder)}
+            aria-pressed={thinkHarder}
+            title={thinkHarder ? "Think harder is on: slower, better for tricky or coding questions" : "Think harder (slower, better for tricky or coding questions)"}
+            aria-label="Think harder"
+          >
+            <Bolt />
+          </button>
+          <button type="submit" className="icon send" disabled={!draft.trim()} aria-label="Ask">
+            <Send />
+          </button>
+        </form>
+      ) : (
+        <div className="chips actions-row">
+          {ACTIONS.map(([id, label, title]) => (
+            <button key={id} className="chip" onClick={() => void call(backend.quickAction(id))} title={title}>
+              {label}
+            </button>
+          ))}
+          <button className="chip" onClick={() => setAsking(true)} title={`Type a question (${mod}Enter)`}>
+            Ask…
+          </button>
           <span className="spacer" />
-        ) : (
+          <button className="chip subtle" onClick={clear} title={`Forget the conversation so far; the call goes on (${mod}R)`}>
+            Clear
+          </button>
+        </div>
+      )}
+
+      <footer className="dock">
+        {manual ? (
           <>
             <button
               className="primary"
               onClick={() => void call(backend.answerNow())}
-              title={`Answer everything they asked since you last spoke (${boot.shortcuts.answer})`}
+              title={`Answer everything they asked since you last spoke (${boot.shortcuts.answer} or Tab)`}
             >
               Answer now
             </button>
             <span className="spacer" />
           </>
-        )}
-        {boot.settings.autoAnswer && (
-          <button
-            className="icon"
-            onClick={() => void call(backend.answerNow())}
-            title={`Answer now (${boot.shortcuts.answer})`}
-            aria-label="Answer now"
-          >
-            <Spark />
-          </button>
+        ) : (
+          <>
+            <span className="spacer" />
+            <button
+              className="icon"
+              onClick={() => void call(backend.answerNow())}
+              title={`Answer now (${boot.shortcuts.answer} or Tab)`}
+              aria-label="Answer now"
+            >
+              <Spark />
+            </button>
+          </>
         )}
         <button
           className={`icon ${showTranscript ? "active" : ""}`}
@@ -409,13 +534,22 @@ function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; war
           <Lines />
         </button>
         <button
+          className={`icon ${paused ? "danger" : ""}`}
+          onClick={() => void call(backend.setPaused(!paused))}
+          aria-pressed={paused}
+          title={paused ? "Resume listening" : "Pause listening to both sides (nothing is captured while paused)"}
+          aria-label={paused ? "Resume listening" : "Pause listening"}
+        >
+          {paused ? <Play /> : <Pause />}
+        </button>
+        <button
           className={`icon ${muted ? "danger" : ""}`}
           onClick={() => {
             setMuted(!muted);
             void call(backend.setMuted(!muted));
           }}
           aria-pressed={muted}
-          title={muted ? "Your mic is paused for NarenAI" : "Pause your mic for NarenAI"}
+          title={muted ? "Your mic is paused for NarenAI" : "Pause just your mic for NarenAI"}
           aria-label="Microphone"
         >
           {muted ? <MicOff /> : <Mic />}
@@ -428,7 +562,7 @@ function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; war
   );
 }
 
-function EndView({ state, warn }: { state: AppState; warn: (m: string) => void }) {
+function EndView({ state, warn, onHistory }: { state: AppState; warn: (m: string) => void; onHistory: () => void }) {
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportedTo, setExportedTo] = useState<string | null>(null);
@@ -502,9 +636,21 @@ function EndView({ state, warn }: { state: AppState; warn: (m: string) => void }
         <TranscriptView turns={state.turns} emptyHint="" />
       </details>
 
-      <button className="primary large start" onClick={() => void backend.startSession().catch((e) => warn(errorText(e)))}>
-        <Mic /> Start a new call
-      </button>
+      <div className="end-actions">
+        <button className="primary large start" onClick={() => void backend.startSession().catch((e) => warn(errorText(e)))}>
+          <Mic /> Start a new call
+        </button>
+        <button
+          className="ghost"
+          onClick={() => void backend.startSession(true).catch((e) => warn(errorText(e)))}
+          title="Keep listening with everything said so far, if the call carries on"
+        >
+          Continue this call
+        </button>
+        <button className="ghost" onClick={onHistory}>
+          <Clock width={14} height={14} /> Past calls
+        </button>
+      </div>
     </main>
   );
 }
