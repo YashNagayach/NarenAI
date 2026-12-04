@@ -1498,11 +1498,6 @@ input[role="switch"]:checked {
   background: rgb(255 255 255 / 0.08);
 }
 
-/* A replaced answer stays visible, dimmed, until its replacement starts. */
-.answer-previous {
-  opacity: 0.45;
-  transition: opacity 0.2s;
-}
 .listening {
   min-height: 40%;
 }

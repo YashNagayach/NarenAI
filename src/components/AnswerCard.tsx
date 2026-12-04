@@ -36,11 +36,7 @@ export function AnswerCard({ answer, onStop }: { answer: Answer; onStop: () => v
     <article className={`answer ${answer.status}`} aria-live="polite" aria-busy={streaming}>
       <p className="answer-q">{answer.kind === "intro" ? "Your intro" : answer.question}</p>
 
-      {waiting && answer.previous ? (
-        <div className="answer-previous">
-          <Markdown text={answer.previous} />
-        </div>
-      ) : waiting ? (
+      {waiting ? (
         <div className="thinking" aria-label="Thinking">
           <i />
           <i />

@@ -79,7 +79,7 @@ If there's no release yet, open the **Actions** tab. If no **Release** run is li
 5. Try the other features:
    - **Answer now:** ⌘⇧↩ on Mac, Ctrl+Shift+Enter on Windows.
    - Tap the **lines icon** next to the mic to show the full transcript.
-6. Press **End**, then **Summary & feedback**. You get a personal review: a summary, every question you were asked, what you did well and where you can improve. Click **Save for Google Docs** to get it as a Word file in Downloads; drag that into Google Drive to open it in Google Docs.
+6. Press **End**, then **Generate Summary/Feedback**. You get a personal review: a summary, every question you were asked, what you did well and where you can improve. Click **Download now** to get it as a Word file in Downloads; drag that into Google Drive to open it in Google Docs.
 
 ### 5. Tell me what you saw
 Copy this checklist into a message and fill it in:

@@ -7,7 +7,7 @@ NarenAI listens to both sides of a call, transcribes them live, and shows a natu
 - **Sounds like you.** Spoken answers are one natural paragraph under 100 words, practical rather than bookish, drawn from your resume; your 100-word intro is pre-written and shown instantly.
 - **Coding answers in an editor view.** Problem, approach and intuition, then syntax-highlighted code with a comment on every line, then time and space complexity, in the language being discussed in the call.
 - **Floating see-through panel.** Opens centred at 30% × 80% of the screen; resize it, move it, and set its opacity and text size. Always dark.
-- **Fast.** Native Rust audio, a two-channel streaming transcript, speculative answering and a pre-warmed prompt cache. Each answer shows how long its first words took.
+- **Fast.** Native Rust audio, a two-channel streaming transcript, instant answers as soon as a question ends, and a pre-warmed prompt cache. Each answer shows how long its first words took.
 - **Small and private.** Tauri shell with a Rust core. Keys live in the OS keychain, audio never touches the web layer, and transcripts are saved only on your computer.
 
 <p>
@@ -33,7 +33,7 @@ NarenAI listens to both sides of a call, transcribes them live, and shows a natu
 | Show / hide NarenAI | ⌘⇧Space | Ctrl+Shift+Space |
 | Stop a streaming answer | Esc | Esc |
 
-During a call the panel shows only the current answer, the last thing they said and three buttons: **Answer now**, the transcript toggle and mic pause. Press **End** to finish, then **Summary & feedback** for a personal review (by your first name): summary, every question asked, what you did well and where you can improve. **Save for Google Docs** writes it as a Word file to Downloads (Google Docs opens it directly); **Copy** copies it.
+During a call the panel shows only the current answer, the last thing they said and three buttons: **Answer now**, the transcript toggle and mic pause. Press **End** to finish, then **Generate Summary/Feedback** for a personal review (by your first name): summary, every question asked, what you did well and where you can improve. **Download now** writes it as a Word file to Downloads (Google Docs opens it directly); **Copy** copies it.
 
 **Permissions on macOS:** the first time you start, macOS asks for *Microphone* and *System Audio Recording* access. Capturing the other side needs macOS 14.6 or later; on older versions NarenAI hears only your microphone and tells you so.
 
@@ -53,11 +53,11 @@ During a call the panel shows only the current answer, the last thing they said 
 │           → mono → windowed-sinc low-pass + resample to 16 kHz in the callback      │
 │ mixer     40 ms wall-clock frames, ch0 = them, ch1 = you; jitter + drift control    │
 │ stt       Deepgram nova-3 WebSocket, multichannel (exact speaker attribution),      │
-│           300 ms endpointing, key-term boosting, auto-reconnect with audio replay   │
+│           500 ms endpointing, auto-reconnect with audio replay; silence skipped    │
 │ transcript turns from interim/final/speech_final; mic-echo suppression            │
 │ detector  question detection (conservative)                                         │
-│ engine    speculative answer after 450 ms of a stable interim question,             │
-│           confirmed or re-fired on end of speech; one active answer, cancellable    │
+│ engine    answers when a question ends; merges only true continuations;         │
+│           a new question always starts fresh; one active answer, cancellable     │
 │ llm       Answerer: OpenAI Chat Completions or Claude Messages, raw HTTP/SSE:      │
 │           streaming,                                                                │
 │           cached system+context prefix, pre-warm (max_tokens: 0) at start and       │
@@ -72,7 +72,7 @@ Time-to-answer in this category is dominated by end-of-speech detection and the 
 | Stage | What NarenAI does |
 |---|---|
 | Capture → STT | Resampled natively in the audio callback; 40 ms frames over a persistent WebSocket. No base64, no JS in the audio path. |
-| End of speech | 300 ms endpointing, with `UtteranceEnd` as a backstop. A question that stays stable for 450 ms is answered *before* endpointing fires, then kept if the final text matches (≥ 75% word overlap) or re-asked if it changed. |
+| End of speech | 500 ms endpointing (long enough that a mid-sentence pause doesn't split a question), with `UtteranceEnd` as a backstop. The answer starts the moment the question ends. A follow-on fragment within 2 s ("…especially on rotation") re-answers the whole question; a new complete question always gets its own answer. |
 | First token | Effort `low` for live answers. The system prompt plus your context form a cached prefix that is pre-warmed at session start and kept warm, and HTTP connections are reused. On OpenAI, live answers use `reasoning_effort: none` on Terra and Luna (`low` on Sol and Astra), and the instructions plus your context are sent as the opening `developer` messages so OpenAI's automatic prompt cache reuses them. Optional *Turbo* uses the provider's fast mode (about 2× price). |
 | Render | Text deltas stream straight into the card. Audio meters bypass React state, so the UI doesn't re-render 8 times a second. |
 
@@ -104,7 +104,7 @@ Tests:
 
 ```bash
 npm run typecheck && npm test                          # frontend: store, markdown, streaming pace (22 tests)
-cd src-tauri && cargo test                             # Rust: 62 unit + 8 integration tests
+cd src-tauri && cargo test                             # Rust: 67 unit + 8 integration tests
 cargo clippy --all-targets -- -D warnings
 ```
 

@@ -20,12 +20,10 @@ use crate::settings::{self, Settings};
 use crate::stt::{self, SttConfig, SttEvent, SttStatus};
 use crate::transcript::{Speaker, Transcript, Turn};
 
-/// How long an interim question must stay unchanged before we answer it
-/// speculatively, without waiting for the recogniser's end-of-speech signal.
-const SPECULATE_AFTER: Duration = Duration::from_millis(800);
 /// Speech from the other side within this gap (and with no reply from you in
-/// between) counts as the same question, e.g. "Explain X? … especially Y".
-const MERGE_WINDOW: Duration = Duration::from_millis(3000);
+/// between) can continue the same question, e.g. "Explain X? … especially Y".
+/// A new, complete question never merges into one that was already answered.
+const MERGE_WINDOW: Duration = Duration::from_millis(2000);
 /// A grown question gets a fresh answer unless it's this similar to the last one.
 const SAME_QUESTION: f32 = 0.8;
 /// Re-warm the prompt cache before its 5-minute TTL lapses during a call.
@@ -100,11 +98,6 @@ struct Group {
     answered: Option<(String, Option<u64>)>,
 }
 
-struct Pending {
-    group_id: u64,
-    text: String,
-    since: Instant,
-}
 
 struct State {
     settings: Settings,
@@ -113,7 +106,6 @@ struct State {
     answer: Option<AnswerJob>,
     notes_task: Option<JoinHandle<()>>,
     next_id: u64,
-    pending: Option<Pending>,
     group: Option<Group>,
     next_group: u64,
     last_llm: Instant,
@@ -152,7 +144,6 @@ impl Engine {
                 answer: None,
                 notes_task: None,
                 next_id: 0,
-                pending: None,
                 group: None,
                 next_group: 0,
                 last_llm: Instant::now(),
@@ -214,7 +205,6 @@ impl Engine {
             }
             st.transcript = Arc::new(Mutex::new(Transcript::new()));
             st.group = None;
-            st.pending = None;
             st.last_notes.clear();
             st.session_started = Some(chrono::Local::now());
             st.settings.clone()
@@ -298,7 +288,6 @@ impl Engine {
             tokio::time::sleep(Duration::from_secs(4)).await;
             stt_task.abort();
         });
-        self.state.lock().pending = None;
         self.send(UiEvent::Status { state: "idle", message: None });
     }
 
@@ -375,29 +364,11 @@ impl Engine {
         if !auto {
             return;
         }
+        // Answer only once they've finished speaking (the recogniser's
+        // end-of-speech signal). Answering partial questions early caused an
+        // answer to appear and then be replaced.
         if update.closed {
             self.on_group_paused(group_id, &text);
-        } else {
-            let mut st = self.state.lock();
-            let answered = st.group.as_ref().is_some_and(|g| g.id == group_id && g.answered.is_some());
-            if answered {
-                return; // a continuation is handled when they pause again
-            }
-            if is_question(&text) {
-                let unchanged = st
-                    .pending
-                    .as_ref()
-                    .is_some_and(|p| p.group_id == group_id && p.text == text);
-                if !unchanged {
-                    st.pending = Some(Pending {
-                        group_id,
-                        text,
-                        since: Instant::now(),
-                    });
-                }
-            } else if st.pending.as_ref().is_some_and(|p| p.group_id == group_id) {
-                st.pending = None;
-            }
         }
     }
 
@@ -406,9 +377,25 @@ impl Engine {
     fn add_to_group(&self, turn: &Turn) -> (u64, String) {
         let mut st = self.state.lock();
         let now = Instant::now();
-        let joins = st.group.as_ref().is_some_and(|g| {
-            g.turns.contains(&turn.id) || (!g.sealed && now.duration_since(g.last_activity) <= MERGE_WINDOW)
+        let standalone_question = is_question(&turn.full_text());
+        // A complete new question after one we've already answered is its own
+        // question, even if it arrives quickly and you haven't spoken yet.
+        let split = st.group.as_mut().is_some_and(|g| {
+            let later_turn = g.turns.first().is_some_and(|first| *first != turn.id);
+            if g.turns.contains(&turn.id) && later_turn && g.answered.is_some() && standalone_question {
+                g.turns.retain(|id| *id != turn.id);
+                true
+            } else {
+                false
+            }
         });
+        let joins = !split
+            && st.group.as_ref().is_some_and(|g| {
+                g.turns.contains(&turn.id)
+                    || (!g.sealed
+                        && now.duration_since(g.last_activity) <= MERGE_WINDOW
+                        && !(g.answered.is_some() && standalone_question))
+            });
         if !joins {
             st.next_group += 1;
             st.group = Some(Group {
@@ -442,9 +429,6 @@ impl Engine {
     fn on_group_paused(self: &Arc<Self>, group_id: u64, text: &str) {
         let decision = {
             let mut st = self.state.lock();
-            if st.pending.as_ref().is_some_and(|p| p.group_id == group_id) {
-                st.pending = None;
-            }
             let Some(g) = st.group.as_mut().filter(|g| g.id == group_id) else { return };
             if !is_question(text) && !is_intro_question(text) {
                 None
@@ -474,29 +458,10 @@ impl Engine {
     }
 
     fn on_tick(self: &Arc<Self>) {
-        let (speculate, warm) = {
-            let mut st = self.state.lock();
-            let speculate = match &st.pending {
-                Some(p) if p.since.elapsed() >= SPECULATE_AFTER => {
-                    let (gid, text) = (p.group_id, p.text.clone());
-                    st.pending = None;
-                    match st.group.as_mut().filter(|g| g.id == gid && g.answered.is_none()) {
-                        Some(g) => {
-                            g.answered = Some((text.clone(), None));
-                            Some((gid, text))
-                        }
-                        None => None,
-                    }
-                }
-                _ => None,
-            };
-            let warm = st.live.is_some() && st.last_llm.elapsed() >= KEEP_WARM_AFTER;
-            (speculate, warm)
+        let warm = {
+            let st = self.state.lock();
+            st.live.is_some() && st.last_llm.elapsed() >= KEEP_WARM_AFTER
         };
-        if let Some((gid, q)) = speculate {
-            let id = self.answer_question(AnswerKind::Auto, q, None);
-            self.remember_answer(gid, id);
-        }
         if warm {
             self.prewarm();
         }
@@ -893,15 +858,50 @@ mod tests {
     }
 
     #[test]
-    fn interim_question_becomes_pending_and_closed_statement_does_not_fire() {
-        let (e, events) = engine();
+    fn nothing_is_answered_while_they_are_still_speaking() {
+        let (e, _events) = engine();
         e.on_stt(transcript_ev(0, "so how does pricing work", false, false));
-        assert!(e.state.lock().pending.is_some());
+        e.on_stt(transcript_ev(0, "so how does pricing work for", false, false));
+        assert!(e.state.lock().group.as_ref().unwrap().answered.is_none());
+    }
+
+    #[test]
+    fn closed_statement_does_not_fire() {
+        let (e, events) = engine();
         e.on_stt(transcript_ev(0, "We shipped it last week.", true, true));
-        assert!(e.state.lock().pending.is_none());
         let evs = events.lock();
         assert!(evs.iter().any(|ev| matches!(ev, UiEvent::Turn { .. })));
         assert!(starts(&evs).is_empty());
+        assert!(e.state.lock().group.as_ref().unwrap().answered.is_none());
+    }
+
+    #[test]
+    fn a_new_question_right_after_an_answered_one_is_separate() {
+        let (e, _events) = engine();
+        e.on_stt(transcript_ev(0, "Can you explain the activity lifecycle?", true, true));
+        let first = e.state.lock().group.as_ref().unwrap().id;
+        // Back-to-back question, no reply from you, within the merge window.
+        e.on_stt(transcript_ev(0, "What is the difference between Compose and XML?", true, true));
+        let st = e.state.lock();
+        let g = st.group.as_ref().unwrap();
+        assert_ne!(g.id, first);
+        assert_eq!(g.answered.as_ref().unwrap().0, "What is the difference between Compose and XML?");
+    }
+
+    #[test]
+    fn a_question_that_starts_as_a_fragment_is_split_out_once_complete() {
+        let (e, _events) = engine();
+        e.on_stt(transcript_ev(0, "Can you explain the activity lifecycle?", true, true));
+        let first = e.state.lock().group.as_ref().unwrap().id;
+        // First interim is too short to look like a question, so it joins…
+        e.on_stt(transcript_ev(0, "What is", false, false));
+        assert_eq!(e.state.lock().group.as_ref().unwrap().id, first);
+        // …then grows into a full question and moves to its own group.
+        e.on_stt(transcript_ev(0, "What is the difference between Compose and XML?", true, true));
+        let st = e.state.lock();
+        let g = st.group.as_ref().unwrap();
+        assert_ne!(g.id, first);
+        assert_eq!(g.turns.len(), 1);
     }
 
     #[test]

@@ -59,9 +59,10 @@ pub fn build_url(cfg: &SttConfig) -> String {
             .append_pair("interim_results", "true")
             .append_pair("smart_format", "true")
             .append_pair("punctuate", "true")
-            // Short endpointing gives fast `speech_final`; UtteranceEnd is the
-            // backstop when background noise defeats endpointing.
-            .append_pair("endpointing", "300")
+            // 500 ms of silence ends a question: long enough that a brief
+            // mid-sentence pause doesn't split it, short enough to feel instant.
+            // UtteranceEnd is the backstop when background noise defeats it.
+            .append_pair("endpointing", "500")
             .append_pair("utterance_end_ms", "1000")
             .append_pair("vad_events", "true")
             .append_pair(

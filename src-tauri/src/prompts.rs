@@ -62,7 +62,7 @@ pub fn notes(transcript: &str) -> String {
         "{}\n\n<task>\nThe call has ended. Write my personal review of it in Markdown. Address me by my first name, taken from my resume, \
 the way a friendly mentor would. Use these bold section labels and leave out any section that would be empty:\n\
 **Summary**: two or three sentences on what the call covered and how it went overall.\n\
-**Questions asked**: every question the other side asked, in order, as a list (the questions only, not the answers).\n\
+**Questions asked**: every question the other side asked, in the order asked, as a numbered list (\"1. …\", \"2. …\"), one question per line (the questions only, not the answers).\n\
 **What you did well**: specific strengths in how I answered (only if I spoke).\n\
 **Where you can improve**: the specific places I was weak, unclear or missed something, and what a stronger answer would have covered (only if I spoke).\n\
 **Tips for next time**: two or three practical tips.\n\
@@ -101,6 +101,7 @@ mod tests {
         assert!(n.contains("nothing transcribed yet"));
         assert!(n.contains("first name"));
         assert!(n.contains("Questions asked") && n.contains("Where you can improve"));
+        assert!(n.contains("numbered list"));
         assert!(n.contains("Don't repeat my answers"));
     }
 

@@ -47,6 +47,17 @@ fn paragraph(inner: &str, space_before: u32, indent: Option<u32>) -> String {
     format!("<w:p><w:pPr><w:spacing w:before=\"{space_before}\" w:after=\"80\"/>{ind}</w:pPr>{inner}</w:p>")
 }
 
+/// "3. Question text" or "3) Question text" → (3, "Question text").
+fn numbered(line: &str) -> Option<(u32, &str)> {
+    let digits = line.find(|c: char| !c.is_ascii_digit())?;
+    if digits == 0 {
+        return None;
+    }
+    let rest = &line[digits..];
+    let item = rest.strip_prefix(". ").or_else(|| rest.strip_prefix(") "))?;
+    Some((line[..digits].parse().ok()?, item.trim()))
+}
+
 /// Turn the review's Markdown (bold section labels, bullets, paragraphs) into
 /// Word document XML.
 pub fn document_xml(title: &str, markdown: &str) -> String {
@@ -65,6 +76,8 @@ pub fn document_xml(title: &str, markdown: &str) -> String {
             body.push_str(&paragraph(&runs(h, true, 26), 240, None));
         } else if hash_heading.len() < line.len() {
             body.push_str(&paragraph(&runs(hash_heading.trim(), true, 26), 240, None));
+        } else if let Some((num, item)) = numbered(line) {
+            body.push_str(&paragraph(&runs(&format!("{num}.\u{00a0}\u{00a0}{item}"), false, 22), 40, Some(360)));
         } else if let Some(item) = line
             .strip_prefix("- ")
             .or_else(|| line.strip_prefix("* "))
@@ -118,6 +131,15 @@ mod tests {
         assert!(xml.contains(">Questions asked<"));
         assert!(xml.contains("Explain the activity lifecycle"));
         assert!(xml.contains("<w:b/>"), "bold headings and **bold** text");
+    }
+
+    #[test]
+    fn questions_keep_their_serial_numbers_one_per_line() {
+        let xml = document_xml("T", "**Questions asked**\n1. Explain the lifecycle\n2. Write bubble sort\n10. Why Compose?");
+        assert!(xml.contains("1.\u{a0}\u{a0}Explain the lifecycle"));
+        assert!(xml.contains("2.\u{a0}\u{a0}Write bubble sort"));
+        assert!(xml.contains("10.\u{a0}\u{a0}Why Compose?"));
+        assert_eq!(xml.matches("<w:p>").count(), 5, "title, heading and one paragraph per question");
     }
 
     #[test]

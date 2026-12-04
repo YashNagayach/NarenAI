@@ -27,11 +27,11 @@ function demoName() {
 }
 
 const ANSWER =
-  "So basically the activity lifecycle is how Android manages an activity as the user moves around. onCreate is where I set up the UI and ViewModel, onStart and onResume are when it becomes visible and interactive, and onPause and onStop are where I pause things like location or camera. Honestly, in our payments app most bugs came from configuration changes, so I keep state in the ViewModel and SavedStateHandle and collect flows with repeatOnLifecycle, so nothing leaks or restarts unnecessarily.";
+  "So the lifecycle is basically how the system moves an activity through being created, visible, in focus and then torn down. onCreate is where we set up the UI and the ViewModel, onStart and onResume are when it's visible and interactive, and onPause and onStop are where we release things like the camera or location. Most bugs we've seen came from configuration changes, so we keep state in the ViewModel and SavedStateHandle and collect flows with repeatOnLifecycle, which keeps things from leaking or restarting.";
 
 const CODE_ANSWER =
   "**Problem**: Read a number and print whether it's even or odd.\n\n" +
-  "**Approach**: A number is even when dividing it by 2 leaves no remainder, so we just check `n % 2`.\n\n" +
+  "**Approach**: Every integer is either even or odd, and the remainder after dividing by 2 tells us which. So we read the number, take `n % 2`, and if it's zero the number is even, otherwise it's odd. This also works for negative numbers in Kotlin because a negative even number still leaves a remainder of zero, while a negative odd number leaves -1, which is still non-zero. The edge case worth handling is bad input, so we trim the line before converting it. It's a single check, so there's nothing to optimise here.\n\n" +
   "```kotlin\n" +
   "fun main() {\n" +
   "    // read the number from input\n" +
@@ -50,7 +50,7 @@ const CODE_ANSWER =
 
 const NOTES =
   "**Summary**\nYash, this was a technical round for a senior Android role, covering your background and Android fundamentals.\n\n" +
-  "**Questions asked**\n- Can you explain the activity lifecycle in Android?\n\n" +
+  "**Questions asked**\n1. Can you explain the activity lifecycle in Android?\n2. Can you write a program to identify even and odd numbers?\n\n" +
   "**What you did well**\n- Clear, confident opening and good rapport\n\n" +
   "**Where you can improve**\n- You didn't answer the lifecycle question yourself; mention onDestroy and process death explicitly\n\n" +
   "**Tips for next time**\n- Tie each concept to a bug you actually fixed\n- Keep answers under a minute";
@@ -153,7 +153,7 @@ export function createMockBackend(): Backend {
   const base: Omit<Bootstrap, "settings" | "hasAnthropicKey" | "hasOpenaiKey" | "hasDeepgramKey" | "introFresh"> = {
     live: false,
     platform: navigator.platform.toLowerCase().includes("mac") ? "macos" : "windows",
-    version: "0.4.0",
+    version: "0.4.1",
     models: [
       { id: "gpt-6.1-terra", label: "GPT-6.1 Terra — fast, recommended for live calls", provider: "openai" },
       { id: "gpt-6-luna", label: "GPT-6 Luna — fastest, lowest cost", provider: "openai" },

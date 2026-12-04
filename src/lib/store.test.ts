@@ -35,11 +35,12 @@ describe("store", () => {
     expect(s.answers.map((a) => a.id)).toEqual([2]);
   });
 
-  it("keeps the replaced answer's text visible until the new one streams", () => {
+  it("never shows an earlier answer in place of the new one", () => {
     let s = reduce(initialState, { type: "answerStart", id: 1, kind: "auto", question: "Explain X?", replaces: null });
     s = reduce(s, { type: "answerDelta", id: 1, text: "Old answer" });
     s = reduce(s, { type: "answerStart", id: 2, kind: "auto", question: "Explain X? And Y", replaces: 1 });
-    expect(s.answers[0]).toMatchObject({ id: 2, text: "", previous: "Old answer" });
+    expect(s.answers).toHaveLength(1);
+    expect(s.answers[0]).toMatchObject({ id: 2, text: "" });
   });
 
   it("marks only streaming answers as cancelled", () => {

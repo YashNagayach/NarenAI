@@ -429,7 +429,7 @@ function EndView({ state, warn }: { state: AppState; warn: (m: string) => void }
           <div className="notes-empty">
             <p>Get a personal review: a summary, every question you were asked, what you did well and where you can improve. Uses one AI request.</p>
             <button className="primary" onClick={() => void backend.generateNotes().catch((e) => warn(errorText(e)))}>
-              Summary &amp; feedback
+              Generate Summary/Feedback
             </button>
           </div>
         )}
@@ -439,13 +439,13 @@ function EndView({ state, warn }: { state: AppState; warn: (m: string) => void }
             {notes.status === "error" && <p className="field-error">{notes.error}</p>}
             {exportedTo && (
               <p className="field-hint" title={exportedTo}>
-                Saved to Downloads as a Word file. Drag it into Google Drive (or Google Docs → File → Open → Upload) to edit it in Google Docs.
+                Saved to your Downloads folder as a Word file. To open it in Google Docs, drag it into Google Drive (or in Google Docs: File → Open → Upload).
               </p>
             )}
             {notes.status === "done" && (
               <footer className="answer-foot report-actions">
                 <button className="primary small" onClick={() => void exportDoc()} disabled={exporting}>
-                  {exporting ? "Saving…" : "Save for Google Docs"}
+                  {exporting ? "Downloading…" : "Download now"}
                 </button>
                 <button className="ghost small" onClick={copy}>
                   {copied ? <Check width={13} height={13} /> : <Copy width={13} height={13} />}
