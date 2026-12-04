@@ -1,9 +1,7 @@
 import { useState } from "react";
-import { defaultModel, hasAiKey, providerOf } from "../lib/providers";
-import type { AiProvider, Bootstrap, Settings } from "../lib/types";
+import type { Bootstrap, Settings } from "../lib/types";
 import { KeyField } from "./KeyField";
 import { MIN_RESUME_WORDS, ResumeInput, wordCount } from "./ResumeInput";
-import { ProviderPicker } from "./ProviderPicker";
 import { Bolt, Mic, Notes } from "./icons";
 
 export function Onboarding({
@@ -19,11 +17,7 @@ export function Onboarding({
 }) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Settings>(boot.settings);
-  const ai: AiProvider = providerOf(draft.model);
-  const hasKeys = boot.hasDeepgramKey && hasAiKey(boot, ai);
-  const chooseAi = (p: AiProvider) => {
-    if (p !== ai) setDraft({ ...draft, model: defaultModel(boot, p) });
-  };
+  const hasKeys = boot.hasDeepgramKey && boot.hasOpenaiKey;
   const [saving, setSaving] = useState(false);
 
   const keySaved = async (warning: string | null) => {
@@ -61,7 +55,7 @@ export function Onboarding({
             Get started
           </button>
           <p className="fineprint">
-            Audio goes to Deepgram for transcription and text to your chosen AI (OpenAI or Anthropic) for answers. Transcripts stay on this computer.
+            Audio goes to Deepgram for transcription and text to OpenAI for answers. Transcripts stay on this computer.
           </p>
         </section>
       )}
@@ -72,11 +66,7 @@ export function Onboarding({
           <p className="lede">NarenAI uses your own API keys, so you pay providers directly and nothing is resold. You need two: one for transcription and one for answers.</p>
           <div className="stack">
             <KeyField provider="deepgram" saved={boot.hasDeepgramKey} onSaved={keySaved} />
-            <div className="field ob-ai">
-              <span>Who should write your answers?</span>
-              <ProviderPicker value={ai} onChange={chooseAi} />
-            </div>
-            <KeyField key={ai} provider={ai} saved={hasAiKey(boot, ai)} onSaved={keySaved} />
+            <KeyField provider="openai" saved={boot.hasOpenaiKey} onSaved={keySaved} />
           </div>
           <div className="ob-actions">
             <button className="ghost" onClick={() => setStep(0)}>
@@ -101,14 +91,6 @@ export function Onboarding({
             onChange={(resume) => setDraft({ ...draft, resume })}
             onRememberChange={(rememberResume) => setDraft({ ...draft, rememberResume })}
           />
-          <label className="field">
-            <span>Role and company (optional)</span>
-            <input
-              placeholder="e.g. Senior Android Engineer at Flipkart"
-              value={draft.context}
-              onChange={(e) => setDraft({ ...draft, context: e.target.value })}
-            />
-          </label>
           <div className="ob-actions">
             <button className="ghost" onClick={() => setStep(1)}>
               Back

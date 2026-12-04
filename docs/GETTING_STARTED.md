@@ -29,7 +29,6 @@ NarenAI uses two online services. You create a free account with each and copy a
    - Open **Settings → Billing** and add a small amount of credit. A few dollars is plenty for testing: with the default model (GPT-6.1 Terra) one answer typically costs well under one cent.
    - Open **API keys** (platform.openai.com/api-keys), click **Create new secret key**, give it a name such as "NarenAI", and copy it. It starts with `sk-`. OpenAI shows it only once, so paste it somewhere safe right away.
 
-   *Prefer Claude?* NarenAI also works with **Anthropic** instead of OpenAI: create a key at **console.anthropic.com** (Settings → Billing, then API Keys). You only need one of the two.
 
 Keep both somewhere safe for a few minutes (a note is fine), and don't share them with anyone. NarenAI stores them in your computer's keychain once you paste them in.
 
@@ -63,10 +62,9 @@ If there's no release yet, open the **Actions** tab. If no **Release** run is li
 3. Finish the installer. NarenAI appears in the Start menu.
 
 ### 3. Set up NarenAI (one time)
-1. **Get started**, then paste your **Deepgram** key and click **Connect**. Under *Who should write your answers?* leave **OpenAI** selected, paste your OpenAI key and click **Connect**. Both should turn green with ✓ Connected.
+1. **Get started**, then paste your **Deepgram** key and click **Connect**. Then paste your **OpenAI** key and click **Connect**. Both should turn green with ✓ Connected.
 2. **Add your resume** (required): click **Upload resume** and pick your PDF or Word (.docx) file, or paste the text into the box.
    - Leave **Remember my resume for future calls** on, so you only do this once. You can change it any time in **Settings → Your resume**.
-   - Optionally add the role and company, for example *Senior Android Engineer at Flipkart*.
 3. Click **Finish setup**. NarenAI writes your 100-word intro from the resume (it appears under **Your intro** a few seconds later). It shows this intro instantly whenever someone says "tell me about yourself".
 
 ### 4. Run a test call (no meeting needed)
@@ -81,7 +79,7 @@ If there's no release yet, open the **Actions** tab. If no **Release** run is li
 5. Try the other features:
    - **Answer now:** ⌘⇧↩ on Mac, Ctrl+Shift+Enter on Windows.
    - Tap the **lines icon** next to the mic to show the full transcript.
-6. Press **End**, then **Summary & feedback**. You get the questions asked, what went well, what to improve and tips for next time.
+6. Press **End**, then **Summary & feedback**. You get a personal review: a summary, every question you were asked, what you did well and where you can improve. Click **Save for Google Docs** to get it as a Word file in Downloads; drag that into Google Drive to open it in Google Docs.
 
 ### 5. Tell me what you saw
 Copy this checklist into a message and fill it in:
@@ -112,8 +110,7 @@ Screenshots of anything odd help a lot.
 | "This model isn't available on your OpenAI account" | Settings → *AI for answers* → pick another model. |
 | Shortcuts do nothing | Another app may already use that key combination. Use the buttons in the window instead, and tell me so we can make shortcuts configurable. |
 | The window covers something | Drag it by its top bar, and resize it from the bottom-right corner. The pin icon switches "always on top" on and off. |
-| Text is hard to read over my screen | Settings (gear icon) → **Appearance**: raise **Background opacity**, switch **Theme**, or choose **Large** text. |
-| I want answers to sound different | Settings → **How answers sound** → edit **Answer style** in plain words. **Reset to default style** brings back the original. |
+| Text is hard to read over my screen | Settings (gear icon) → **Appearance**: raise **Background opacity** or choose **Large** text. |
 
 ---
 

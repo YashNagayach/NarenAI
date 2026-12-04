@@ -33,8 +33,16 @@ describe("markdown", () => {
     expect(blocks.map((b) => b.t)).toEqual(["h", "p", "h", "ul"]);
   });
 
+  it("keeps a still-streaming (unclosed) code block", () => {
+    const blocks = parseBlocks("**Approach**: use modulo.\n\n```python\nn = int(input())  # read\nif n % 2")
+    expect(blocks[blocks.length - 1]).toEqual({ t: "pre", v: "n = int(input())  # read\nif n % 2", lang: "python" });
+  });
+
   it("handles code fences", () => {
-    expect(parseBlocks("```\nlet x = 1;\n```")).toEqual([{ t: "pre", v: "let x = 1;" }]);
+    expect(parseBlocks("```\nlet x = 1;\n```")).toEqual([{ t: "pre", v: "let x = 1;", lang: "" }]);
+    expect(parseBlocks("```Kotlin\nval x = 1 // one\n  println(x)\n```")).toEqual([
+      { t: "pre", v: "val x = 1 // one\n  println(x)", lang: "kotlin" },
+    ]);
   });
 
   it("renders plain text for copying", () => {

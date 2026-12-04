@@ -79,34 +79,21 @@ export default function App() {
     [boot, warn],
   );
 
-  // Appearance: theme, panel opacity and text size live on <html>.
-  const theme = boot?.settings.theme;
+  // Appearance: always dark; panel opacity and text size live on <html>.
   const opacity = boot?.settings.overlayOpacity;
   const textSize = boot?.settings.textSize;
   useEffect(() => {
-    if (!theme) return;
     const root = document.documentElement;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => {
-      root.dataset.theme = theme === "system" ? (media.matches ? "dark" : "light") : theme;
-    };
-    apply();
+    root.dataset.theme = "dark";
     root.dataset.size = textSize ?? "medium";
-    root.style.setProperty("--panel-alpha", String(opacity ?? 0.82));
-    media.addEventListener("change", apply);
-    return () => media.removeEventListener("change", apply);
-  }, [theme, opacity, textSize]);
+    root.style.setProperty("--panel-alpha", String(opacity ?? 0.6));
+  }, [opacity, textSize]);
 
   if (loadError) return <div className="fatal">NarenAI couldn't start: {loadError}</div>;
-  if (!boot)
-    return (
-      <div className="boot">
-        <NeuralLoader height={120} label="Starting" />
-      </div>
-    );
+  if (!boot) return <div className="boot" aria-busy />;
 
   const needsSetup =
-    !boot.settings.onboarded || !boot.hasDeepgramKey || !(boot.hasOpenaiKey || boot.hasAnthropicKey);
+    !boot.settings.onboarded || !boot.hasDeepgramKey || !boot.hasOpenaiKey;
   const mac = boot.platform === "macos";
 
   return (
@@ -308,13 +295,6 @@ function IdleView({
         <p className="lede">Press start when the call begins. NarenAI answers each question as soon as it's asked.</p>
         <p className="context-line">
           <b>Resume:</b> {wordCount(resume)} words{boot.settings.rememberResume ? "" : " · just for now"}
-          {boot.settings.context.trim() && (
-            <>
-              {" · "}
-              {boot.settings.context.trim().slice(0, 60)}
-              {boot.settings.context.trim().length > 60 ? "…" : ""}
-            </>
-          )}
         </p>
         <button className="primary large start" onClick={start} disabled={starting}>
           <Mic /> {starting ? "Starting…" : "Start listening"}
@@ -353,7 +333,10 @@ function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; war
           <AnswerCard key={latest.id} answer={latest} onStop={() => void backend.cancelAnswer()} />
         ) : (
           <div className="listening">
-            <NeuralLoader height={110} label={state.session === "live" ? "Listening" : "Connecting"} />
+            <p className="listening-label">
+              <i />
+              {state.session === "live" ? "Listening" : "Connecting"}
+            </p>
             {!boot.settings.autoAnswer && <p className="field-hint center">Automatic answers are off. Press Answer now.</p>}
           </div>
         )}
@@ -407,6 +390,18 @@ function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; war
 
 function EndView({ state, warn }: { state: AppState; warn: (m: string) => void }) {
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportedTo, setExportedTo] = useState<string | null>(null);
+  const exportDoc = async () => {
+    setExporting(true);
+    try {
+      setExportedTo(await backend.exportReport(notes.text));
+    } catch (e) {
+      warn(errorText(e));
+    } finally {
+      setExporting(false);
+    }
+  };
   const minutes = state.startedAt && state.endedAt ? Math.max(1, Math.round((state.endedAt - state.startedAt) / 60000)) : null;
   const notes = state.notes;
   const copy = async () => {
@@ -432,7 +427,7 @@ function EndView({ state, warn }: { state: AppState; warn: (m: string) => void }
       <section className="notes-card">
         {notes.status === "idle" && (
           <div className="notes-empty">
-            <p>Get a summary of the call, the questions asked, and honest feedback on your answers: what went well and what to improve. Uses one AI request.</p>
+            <p>Get a personal review: a summary, every question you were asked, what you did well and where you can improve. Uses one AI request.</p>
             <button className="primary" onClick={() => void backend.generateNotes().catch((e) => warn(errorText(e)))}>
               Summary &amp; feedback
             </button>
@@ -442,10 +437,16 @@ function EndView({ state, warn }: { state: AppState; warn: (m: string) => void }
           <>
             {notes.text ? <Markdown text={notes.text} streaming={notes.status === "streaming"} /> : <NeuralLoader height={80} label="Reviewing your call" />}
             {notes.status === "error" && <p className="field-error">{notes.error}</p>}
+            {exportedTo && (
+              <p className="field-hint" title={exportedTo}>
+                Saved to Downloads as a Word file. Drag it into Google Drive (or Google Docs → File → Open → Upload) to edit it in Google Docs.
+              </p>
+            )}
             {notes.status === "done" && (
-              <footer className="answer-foot">
-                {notes.savedTo && <span className="saved-to" title={notes.savedTo}>Saved on this computer</span>}
-                <span className="spacer" />
+              <footer className="answer-foot report-actions">
+                <button className="primary small" onClick={() => void exportDoc()} disabled={exporting}>
+                  {exporting ? "Saving…" : "Save for Google Docs"}
+                </button>
                 <button className="ghost small" onClick={copy}>
                   {copied ? <Check width={13} height={13} /> : <Copy width={13} height={13} />}
                   {copied ? "Copied" : "Copy"}

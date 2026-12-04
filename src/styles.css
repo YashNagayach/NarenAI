@@ -1394,3 +1394,151 @@ input[role="switch"]:checked {
 .context-line {
   background: var(--surface-2);
 }
+
+/* ---------- v0.4: code editor panel, lighter states ---------- */
+.codeblock {
+  margin: 10px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgb(14 14 17 / calc(var(--panel-alpha) * 0.35 + 0.65));
+  text-shadow: none;
+}
+.codeblock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 4px 12px;
+  border-bottom: 1px solid var(--border);
+  background: rgb(255 255 255 / 0.03);
+}
+.codeblock-lang {
+  font: 600 11px var(--font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.codeblock-body {
+  display: flex;
+  overflow-x: auto;
+  font: calc(var(--answer-size) - 3px) / 1.6 var(--mono);
+}
+.codeblock-gutter,
+.codeblock-code {
+  margin: 0;
+  padding: 10px 0;
+  font: inherit;
+  white-space: pre;
+  background: none;
+  border-radius: 0;
+}
+.codeblock-gutter {
+  flex: none;
+  padding: 10px 10px 10px 12px;
+  text-align: right;
+  color: #4b4b55;
+  user-select: none;
+  border-right: 1px solid rgb(255 255 255 / 0.05);
+}
+.codeblock-code {
+  flex: 1;
+  padding-left: 12px;
+  padding-right: 14px;
+  color: #e4e4e7;
+  tab-size: 4;
+}
+.codeblock-code code {
+  background: none;
+  padding: 0;
+  font: inherit;
+}
+/* Muted, readable syntax colours (neutral base, a few soft hues). */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-type {
+  color: #c4a7e7;
+}
+.hljs-string,
+.hljs-template-string,
+.hljs-regexp {
+  color: #a3d4a0;
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol {
+  color: #f0b27a;
+}
+.hljs-comment,
+.hljs-quote {
+  color: #7f8590;
+  font-style: italic;
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-function .hljs-title {
+  color: #8ec5f0;
+}
+.hljs-variable,
+.hljs-params,
+.hljs-attr,
+.hljs-property {
+  color: #e8d9a8;
+}
+.hljs-meta,
+.hljs-annotation {
+  color: #9aa3ad;
+}
+.hljs-operator,
+.hljs-punctuation {
+  color: #b8b8c0;
+}
+.answer .md code {
+  font-size: 0.9em;
+  background: rgb(255 255 255 / 0.08);
+}
+
+/* A replaced answer stays visible, dimmed, until its replacement starts. */
+.answer-previous {
+  opacity: 0.45;
+  transition: opacity 0.2s;
+}
+.listening {
+  min-height: 40%;
+}
+.listening-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.listening-label i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-text);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.thinking i {
+  background: var(--text-2);
+}
+.field-hint.flush {
+  margin: -4px 0 10px;
+}
+.report-actions {
+  gap: 6px;
+}
+.report-actions .primary.small {
+  padding: 5px 10px;
+}
+.answer .md .codeblock-code code,
+.md .codeblock-code code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}

@@ -1,12 +1,11 @@
 // Scripted stand-in for the Rust backend, used when the UI runs in a normal
 // browser (design work, screenshots, UI tests). Never used inside the app.
-// URL params: ?demo=onboarding | idle | noresume | live | ended
+// URL params: ?demo=onboarding | idle | noresume | live | code | ended
 
 import type { Backend } from "./api";
 import type { Bootstrap, Settings, Turn, UiEvent } from "./types";
 
-const DEFAULT_STYLE =
-  "Answer as me, a professional in a real interview, speaking naturally.\n- Sound like a real Indian professional talking, not an AI tool and not a textbook.\n- One single paragraph, under 100 words.";
+const CODE_Q = "Can you write a program to identify even and odd numbers?";
 
 const RESUME = `Yash Nagayach — Senior Android Engineer
 6 years building consumer Android apps in Kotlin, Jetpack Compose, Coroutines, Hilt.
@@ -20,17 +19,40 @@ const INTRO =
 const SCRIPT: Array<{ at: number; speaker: "them" | "you"; text: string }> = [
   { at: 600, speaker: "them", text: "Great, thanks for joining. I went through your resume." },
   { at: 3200, speaker: "you", text: "Thanks for having me, happy to walk through anything." },
-  { at: 5600, speaker: "them", text: "Can you explain the activity lifecycle in Android?" },
+  { at: 5600, speaker: "them", text: demoName() === "code" ? CODE_Q : "Can you explain the activity lifecycle in Android?" },
 ];
+
+function demoName() {
+  return new URLSearchParams(window.location.search).get("demo") ?? "idle";
+}
 
 const ANSWER =
   "So basically the activity lifecycle is how Android manages an activity as the user moves around. onCreate is where I set up the UI and ViewModel, onStart and onResume are when it becomes visible and interactive, and onPause and onStop are where I pause things like location or camera. Honestly, in our payments app most bugs came from configuration changes, so I keep state in the ViewModel and SavedStateHandle and collect flows with repeatOnLifecycle, so nothing leaks or restarts unnecessarily.";
 
+const CODE_ANSWER =
+  "**Problem**: Read a number and print whether it's even or odd.\n\n" +
+  "**Approach**: A number is even when dividing it by 2 leaves no remainder, so we just check `n % 2`.\n\n" +
+  "```kotlin\n" +
+  "fun main() {\n" +
+  "    // read the number from input\n" +
+  "    val n = readln().trim().toInt()\n" +
+  "    // no remainder when divided by 2 means even\n" +
+  "    if (n % 2 == 0) {\n" +
+  "        // print that it's even\n" +
+  "        println(\"$n is even\")\n" +
+  "    } else {\n" +
+  "        // otherwise it's odd\n" +
+  "        println(\"$n is odd\")\n" +
+  "    }\n" +
+  "}\n" +
+  "```\n\n" +
+  "**Complexity**: Time O(1), a single modulo check. Space O(1), one variable.";
+
 const NOTES =
-  "**Summary**\nA technical round for a senior Android role, covering your background and Android fundamentals.\n\n" +
+  "**Summary**\nYash, this was a technical round for a senior Android role, covering your background and Android fundamentals.\n\n" +
   "**Questions asked**\n- Can you explain the activity lifecycle in Android?\n\n" +
-  "**What went well**\n- Clear, confident opening and good rapport\n\n" +
-  "**What to improve**\n- You didn't answer the lifecycle question yourself; mention onDestroy and process death explicitly\n\n" +
+  "**What you did well**\n- Clear, confident opening and good rapport\n\n" +
+  "**Where you can improve**\n- You didn't answer the lifecycle question yourself; mention onDestroy and process death explicitly\n\n" +
   "**Tips for next time**\n- Tie each concept to a bug you actually fixed\n- Keep answers under a minute";
 
 export function createMockBackend(): Backend {
@@ -46,19 +68,14 @@ export function createMockBackend(): Backend {
   let settings: Settings = {
     resume: onboarding || demo === "noresume" ? "" : RESUME,
     rememberResume: true,
-    context: onboarding ? "" : "Senior Android Engineer at Flipkart",
-    answerStyle: DEFAULT_STYLE,
     intro: onboarding ? "" : INTRO,
     introSource: 1,
-    keyTerms: "Jetpack Compose, Hilt",
     autoAnswer: true,
-    language: "en",
     model: "gpt-6.1-terra",
     turbo: false,
     alwaysOnTop: true,
     overlayOpacity: 0.6,
     textSize: "medium",
-    theme: "dark",
     onboarded: !onboarding,
   };
   let introFresh = !onboarding && demo !== "noresume";
@@ -83,7 +100,7 @@ export function createMockBackend(): Backend {
     let first: number | null = null;
     emit({ type: "answerStart", id, kind, question, replaces: null });
     streamText(
-      ANSWER,
+      question === CODE_Q ? CODE_ANSWER : ANSWER,
       (t) => {
         if (first === null) first = Math.round(performance.now() - t0);
         emit({ type: "answerDelta", id, text: t });
@@ -117,10 +134,10 @@ export function createMockBackend(): Backend {
       const t = performance.now() / 300;
       emit({ type: "levels", them: 0.05 + 0.04 * Math.abs(Math.sin(t)), you: 0.02 * Math.abs(Math.cos(t * 1.7)) });
     }, 120);
-    playScript(demo === "live" || demo === "ended");
+    playScript(demo === "live" || demo === "ended" || demo === "code");
   };
 
-  if (demo === "live" || demo === "ended") {
+  if (demo === "live" || demo === "ended" || demo === "code") {
     window.setTimeout(() => {
       void start().then(() => {
         if (demo === "ended") {
@@ -136,7 +153,7 @@ export function createMockBackend(): Backend {
   const base: Omit<Bootstrap, "settings" | "hasAnthropicKey" | "hasOpenaiKey" | "hasDeepgramKey" | "introFresh"> = {
     live: false,
     platform: navigator.platform.toLowerCase().includes("mac") ? "macos" : "windows",
-    version: "0.3.0",
+    version: "0.4.0",
     models: [
       { id: "gpt-6.1-terra", label: "GPT-6.1 Terra — fast, recommended for live calls", provider: "openai" },
       { id: "gpt-6-luna", label: "GPT-6 Luna — fastest, lowest cost", provider: "openai" },
@@ -147,7 +164,6 @@ export function createMockBackend(): Backend {
       { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — fastest, lowest cost", provider: "anthropic" },
     ],
     shortcuts: { answer: "⌘⇧↩", toggle: "⌘⇧Space" },
-    defaultAnswerStyle: DEFAULT_STYLE,
   };
 
   return {
@@ -160,7 +176,7 @@ export function createMockBackend(): Backend {
       introFresh,
     }),
     saveSettings: async (s) => {
-      if (s.resume !== settings.resume || s.answerStyle !== settings.answerStyle) introFresh = false;
+      if (s.resume !== settings.resume) introFresh = false;
       settings = s;
       return s;
     },
@@ -199,6 +215,10 @@ export function createMockBackend(): Backend {
       settings = { ...settings, intro: INTRO };
       introFresh = true;
       return INTRO;
+    },
+    exportReport: async () => {
+      await new Promise((r) => setTimeout(r, 400));
+      return "/Users/you/Downloads/NarenAI review 2026-12-04 10-02.docx";
     },
     minimize: async () => {},
     close: async () => {},

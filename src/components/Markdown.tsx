@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from "react";
 import { parseBlocks, type Inline } from "../lib/markdown";
+import { CodeBlock } from "./CodeBlock";
 
 /** Split text into word spans so newly revealed words can fade in. */
 function words(v: string, key: number): ReactNode {
@@ -64,11 +65,7 @@ export const Markdown = memo(function Markdown({ text, streaming, animate = fals
             );
           }
           case "pre":
-            return (
-              <pre key={i}>
-                <code>{b.v}</code>
-              </pre>
-            );
+            return <CodeBlock key={i} code={b.v} lang={b.lang} />;
         }
       })}
       {blocks.length === 0 && caret}

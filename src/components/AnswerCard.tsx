@@ -3,7 +3,6 @@ import type { Answer } from "../lib/store";
 import { toPlainText } from "../lib/markdown";
 import { useSmoothText } from "../lib/useSmoothText";
 import { Markdown } from "./Markdown";
-import { NeuralLoader } from "./NeuralLoader";
 import { Check, Copy, Stop } from "./icons";
 
 function seconds(ms: number) {
@@ -37,8 +36,16 @@ export function AnswerCard({ answer, onStop }: { answer: Answer; onStop: () => v
     <article className={`answer ${answer.status}`} aria-live="polite" aria-busy={streaming}>
       <p className="answer-q">{answer.kind === "intro" ? "Your intro" : answer.question}</p>
 
-      {waiting ? (
-        <NeuralLoader height={64} label="Thinking" />
+      {waiting && answer.previous ? (
+        <div className="answer-previous">
+          <Markdown text={answer.previous} />
+        </div>
+      ) : waiting ? (
+        <div className="thinking" aria-label="Thinking">
+          <i />
+          <i />
+          <i />
+        </div>
       ) : (
         <Markdown text={text} streaming={streaming || text.length < answer.text.length} animate={animate} />
       )}

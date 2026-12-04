@@ -49,15 +49,13 @@ pub struct ModelInfo {
     pub provider: AiProvider,
 }
 
-/// Models offered in Settings, fastest-first within each provider.
+/// Models offered in Settings (OpenAI), fastest-first. The Claude client stays
+/// in the codebase but isn't offered in the app.
 pub const MODELS: &[ModelInfo] = &[
     ModelInfo { id: "gpt-6.1-terra", label: "GPT-6.1 Terra — fast, recommended for live calls", provider: AiProvider::OpenAi },
     ModelInfo { id: "gpt-6-luna", label: "GPT-6 Luna — fastest, lowest cost", provider: AiProvider::OpenAi },
     ModelInfo { id: "gpt-6.2-sol", label: "GPT-6.2 Sol — smarter, a little slower", provider: AiProvider::OpenAi },
     ModelInfo { id: "gpt-6.2-astra", label: "GPT-6.2 Astra — most capable, slowest", provider: AiProvider::OpenAi },
-    ModelInfo { id: "claude-opus-5-5", label: "Claude Opus 5.5 — best answers", provider: AiProvider::Anthropic },
-    ModelInfo { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — balanced", provider: AiProvider::Anthropic },
-    ModelInfo { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — fastest, lowest cost", provider: AiProvider::Anthropic },
 ];
 
 /// One client for whichever provider the chosen model belongs to.

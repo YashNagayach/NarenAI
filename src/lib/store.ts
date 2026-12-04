@@ -10,6 +10,8 @@ export interface Answer {
   firstWordMs?: number | null;
   totalMs?: number;
   cached?: boolean;
+  /** Text of the answer this one replaced, shown until new text arrives (no blank flash). */
+  previous?: string;
 }
 
 export interface Notice {
@@ -100,9 +102,10 @@ export function reduce(state: AppState, ev: Action, now: number = Date.now()): A
     }
     case "answerStart": {
       // A longer version of the same question replaces the earlier answer.
-      const kept = ev.replaces == null ? state.answers : state.answers.filter((a) => a.id !== ev.replaces);
+      const replaced = ev.replaces == null ? undefined : state.answers.find((a) => a.id === ev.replaces);
+      const kept = replaced ? state.answers.filter((a) => a.id !== replaced.id) : state.answers;
       const answers = [
-        { id: ev.id, kind: ev.kind, question: ev.question, text: "", status: "streaming" as const },
+        { id: ev.id, kind: ev.kind, question: ev.question, text: "", status: "streaming" as const, previous: replaced?.text || undefined },
         ...kept,
       ].slice(0, MAX_ANSWERS);
       return { ...state, answers };

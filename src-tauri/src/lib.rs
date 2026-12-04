@@ -6,6 +6,7 @@ pub mod engine;
 pub mod llm;
 pub mod openai;
 pub mod prompts;
+pub mod report;
 pub mod resume;
 pub mod secrets;
 pub mod settings;
@@ -47,7 +48,6 @@ struct Bootstrap {
     shortcuts: Shortcuts,
     /// The saved intro matches the current resume and style.
     intro_fresh: bool,
-    default_answer_style: &'static str,
 }
 
 #[derive(Serialize)]
@@ -70,7 +70,6 @@ fn bootstrap(engine: EngineState<'_>) -> Bootstrap {
     let settings = engine.settings();
     Bootstrap {
         intro_fresh: settings.fresh_intro().is_some(),
-        default_answer_style: settings::DEFAULT_STYLE,
         settings,
         has_anthropic_key: engine.secrets.has(Provider::Anthropic),
         has_openai_key: engine.secrets.has(Provider::OpenAi),
@@ -117,6 +116,25 @@ async fn import_resume(file_name: String, bytes: Vec<u8>) -> Result<String, Stri
     tauri::async_runtime::spawn_blocking(move || resume::extract_text(&file_name, &bytes))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Save the after-call review as a .docx in Downloads (opens in Google Docs,
+/// Word or Pages) and show it in Finder / Explorer. Returns the file path.
+#[tauri::command]
+async fn export_report(app: AppHandle, markdown: String) -> Result<String, String> {
+    use tauri_plugin_opener::OpenerExt;
+    let now = chrono::Local::now();
+    let title = format!("Interview review — {}", now.format("%-d %B %Y, %H:%M"));
+    let bytes = report::docx_bytes(&title, &markdown)?;
+    let dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().document_dir())
+        .map_err(|e| format!("Couldn't find your Downloads folder: {e}"))?;
+    let path = dir.join(format!("NarenAI review {}.docx", now.format("%Y-%m-%d %H-%M")));
+    std::fs::write(&path, bytes).map_err(|e| format!("Couldn't save the file: {e}"))?;
+    let _ = app.opener().reveal_item_in_dir(&path);
+    Ok(path.to_string_lossy().into_owned())
 }
 
 /// Write (or rewrite) the intro from the current resume.
@@ -306,7 +324,8 @@ pub fn run() {
             set_muted,
             generate_notes,
             import_resume,
-            generate_intro
+            generate_intro,
+            export_report
         ])
         .run(tauri::generate_context!())
         .expect("error while running NarenAI");

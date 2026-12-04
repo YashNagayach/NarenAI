@@ -22,6 +22,8 @@ export interface Backend {
   importResume(fileName: string, bytes: Uint8Array): Promise<string>;
   /** Write the intro from the saved resume; resolves to the intro text. */
   generateIntro(): Promise<string>;
+  /** Save the review as a .docx in Downloads and show it; resolves to the path. */
+  exportReport(markdown: string): Promise<string>;
   minimize(): Promise<void>;
   close(): Promise<void>;
   startResize(): Promise<void>;
@@ -43,6 +45,7 @@ function tauriBackend(): Backend {
     setAlwaysOnTop: (on) => getCurrentWindow().setAlwaysOnTop(on),
     importResume: (fileName, bytes) => invoke<string>("import_resume", { fileName, bytes: Array.from(bytes) }),
     generateIntro: () => invoke<string>("generate_intro"),
+    exportReport: (markdown) => invoke<string>("export_report", { markdown }),
     minimize: () => getCurrentWindow().minimize(),
     close: () => getCurrentWindow().close(),
     startResize: () => getCurrentWindow().startResizeDragging("SouthEast"),

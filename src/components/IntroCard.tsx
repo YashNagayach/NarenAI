@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { backend, errorText } from "../lib/api";
 import type { Bootstrap } from "../lib/types";
 import { Check, Copy } from "./icons";
-import { NeuralLoader } from "./NeuralLoader";
 
 /**
  * Your ready-made intro (under 100 words). It's written once from the resume
@@ -56,7 +55,11 @@ export function IntroCard({ boot, onChanged }: { boot: Bootstrap; onChanged: () 
         <span className="field-hint">Shown instantly for "Tell me about yourself"</span>
       </header>
       {busy && !intro ? (
-        <NeuralLoader height={64} label="Writing your intro" />
+        <div className="thinking" aria-label="Writing your intro">
+          <i />
+          <i />
+          <i />
+        </div>
       ) : intro ? (
         <p className="intro-text">{intro}</p>
       ) : null}

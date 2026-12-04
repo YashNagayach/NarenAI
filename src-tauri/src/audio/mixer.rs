@@ -100,6 +100,63 @@ impl Mixer {
     }
 }
 
+/// Holds back long silences so they aren't streamed (and billed) to the
+/// recogniser, without clipping speech:
+/// - keeps sending for `HANGOVER_FRAMES` after the last sound, so the
+///   recogniser still hears the pause it needs to detect the end of a sentence;
+/// - while held back, keeps the last `PREROLL_FRAMES` so the first syllable
+///   of new speech is sent too.
+pub struct SilenceGate {
+    quiet_frames: usize,
+    preroll: VecDeque<Vec<u8>>,
+}
+
+/// RMS level treated as sound. Speech sits around 0.02–0.2, room noise below 0.005.
+pub const SOUND_LEVEL: f32 = 0.006;
+/// 2.5 s of silence (at 40 ms frames) before holding back.
+pub const HANGOVER_FRAMES: usize = 62;
+/// ~0.5 s kept to replay when sound resumes.
+pub const PREROLL_FRAMES: usize = 12;
+
+impl Default for SilenceGate {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SilenceGate {
+    pub fn new() -> Self {
+        Self {
+            quiet_frames: 0,
+            preroll: VecDeque::with_capacity(PREROLL_FRAMES),
+        }
+    }
+
+    /// Frames to send now (possibly none, or several when replaying pre-roll).
+    pub fn process(&mut self, frame: Vec<u8>, levels: [f32; 2]) -> Vec<Vec<u8>> {
+        let sound = levels.iter().any(|&l| l >= SOUND_LEVEL);
+        if sound {
+            self.quiet_frames = 0;
+            let mut out: Vec<Vec<u8>> = self.preroll.drain(..).collect();
+            out.push(frame);
+            return out;
+        }
+        self.quiet_frames = self.quiet_frames.saturating_add(1);
+        if self.quiet_frames <= HANGOVER_FRAMES {
+            return vec![frame];
+        }
+        if self.preroll.len() == PREROLL_FRAMES {
+            self.preroll.pop_front();
+        }
+        self.preroll.push_back(frame);
+        Vec::new()
+    }
+
+    pub fn is_holding(&self) -> bool {
+        self.quiet_frames > HANGOVER_FRAMES
+    }
+}
+
 /// Little-endian bytes for the wire.
 pub fn to_le_bytes(pcm: &[i16]) -> Vec<u8> {
     let mut out = Vec::with_capacity(pcm.len() * 2);
@@ -168,6 +225,29 @@ mod tests {
         m.set_muted(Source::You, true);
         m.push(Source::You, &vec![9; FRAME_SAMPLES]);
         assert!(m.tick().pcm.iter().all(|&s| s == 0));
+    }
+
+    #[test]
+    fn silence_gate_sends_speech_and_trailing_pause_then_holds_back() {
+        let mut g = SilenceGate::new();
+        assert_eq!(g.process(vec![1], [0.05, 0.0]).len(), 1, "speech is sent");
+        for _ in 0..HANGOVER_FRAMES {
+            assert_eq!(g.process(vec![0], [0.0, 0.0]).len(), 1, "pause after speech is still sent");
+        }
+        assert!(g.process(vec![0], [0.0, 0.0]).is_empty(), "long silence is held back");
+        assert!(g.is_holding());
+    }
+
+    #[test]
+    fn silence_gate_replays_preroll_when_sound_resumes() {
+        let mut g = SilenceGate::new();
+        for _ in 0..(HANGOVER_FRAMES + 40) {
+            g.process(vec![0], [0.0, 0.0]);
+        }
+        let out = g.process(vec![9], [0.0, 0.2]);
+        assert_eq!(out.len(), PREROLL_FRAMES + 1, "last ~0.5 s replayed, then the new frame");
+        assert_eq!(out.last().unwrap(), &vec![9]);
+        assert!(!g.is_holding());
     }
 
     #[test]

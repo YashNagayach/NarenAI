@@ -13,7 +13,7 @@ export type Block =
   | { t: "h"; c: Inline[] }
   | { t: "ul"; items: Inline[][] }
   | { t: "ol"; items: Inline[][] }
-  | { t: "pre"; v: string };
+  | { t: "pre"; v: string; lang: string };
 
 export function parseInline(src: string): Inline[] {
   // Links → their text; bare autolinks stay as text.
@@ -90,10 +90,11 @@ export function parseBlocks(md: string): Block[] {
     if (line.trim().startsWith("```")) {
       flushPara();
       flushList();
+      const lang = line.trim().slice(3).trim().toLowerCase();
       const body: string[] = [];
       i++;
       while (i < lines.length && !lines[i]!.trim().startsWith("```")) body.push(lines[i++]!);
-      blocks.push({ t: "pre", v: body.join("\n") });
+      blocks.push({ t: "pre", v: body.join("\n"), lang });
       continue;
     }
     if (!line.trim()) {

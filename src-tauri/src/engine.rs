@@ -22,7 +22,7 @@ use crate::transcript::{Speaker, Transcript, Turn};
 
 /// How long an interim question must stay unchanged before we answer it
 /// speculatively, without waiting for the recogniser's end-of-speech signal.
-const SPECULATE_AFTER: Duration = Duration::from_millis(450);
+const SPECULATE_AFTER: Duration = Duration::from_millis(800);
 /// Speech from the other side within this gap (and with no reply from you in
 /// between) counts as the same question, e.g. "Explain X? … especially Y".
 const MERGE_WINDOW: Duration = Duration::from_millis(3000);
@@ -259,8 +259,8 @@ impl Engine {
         let (status_tx, status_rx) = mpsc::unbounded_channel();
         let stt_cfg = SttConfig {
             api_key: deepgram,
-            language: settings.language.clone(),
-            key_terms: settings.key_terms_list(),
+            language: "en".into(),
+            key_terms: Vec::new(),
             endpoint: stt::DEEPGRAM_URL.into(),
         };
         let stt_task = async_runtime::spawn(stt::run(stt_cfg, audio_rx, ev_tx, status_tx));
@@ -805,6 +805,7 @@ fn run_mixer(
     let frame = Duration::from_millis(mixer::FRAME_MS);
     let mut next = Instant::now() + frame;
     let mut n: u64 = 0;
+    let mut gate = mixer::SilenceGate::new();
     while !stop.load(Ordering::Relaxed) {
         let out = {
             let mut m = mixer.lock();
@@ -813,10 +814,14 @@ fn run_mixer(
             }
             m.tick()
         };
-        match audio_tx.try_send(mixer::to_le_bytes(&out.pcm)) {
-            Ok(()) => {}
-            Err(mpsc::error::TrySendError::Full(_)) => log::warn!("STT backlog; dropping a frame"),
-            Err(mpsc::error::TrySendError::Closed(_)) => break,
+        // Only audio around speech goes to Deepgram (billed per audio minute);
+        // long silences are held back. The STT keep-alive holds the line open.
+        for frame_bytes in gate.process(mixer::to_le_bytes(&out.pcm), out.levels) {
+            match audio_tx.try_send(frame_bytes) {
+                Ok(()) => {}
+                Err(mpsc::error::TrySendError::Full(_)) => log::warn!("STT backlog; dropping a frame"),
+                Err(mpsc::error::TrySendError::Closed(_)) => return,
+            }
         }
         n += 1;
         if n % 3 == 0 {

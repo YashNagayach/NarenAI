@@ -4,8 +4,9 @@
 NarenAI listens to both sides of a call, transcribes them live, and shows a natural, first-person answer, drawn from your resume, the moment a question is finished. When the call ends it gives you a summary and honest feedback on your answers.
 
 - **One button.** Paste two API keys and add your resume once, then press *Start listening*. Answers appear on their own when the other side finishes a question, and update by themselves if they keep talking.
-- **Sounds like you.** Answers follow your own *Answer style* (default: one natural paragraph under 100 words, practical, no bookish theory), and your 100-word intro is pre-written and shown instantly.
-- **Floating see-through panel.** Opens centred at 30% × 80% of the screen; resize it, move it, and set its opacity, theme and text size.
+- **Sounds like you.** Spoken answers are one natural paragraph under 100 words, practical rather than bookish, drawn from your resume; your 100-word intro is pre-written and shown instantly.
+- **Coding answers in an editor view.** Problem, approach and intuition, then syntax-highlighted code with a comment on every line, then time and space complexity, in the language being discussed in the call.
+- **Floating see-through panel.** Opens centred at 30% × 80% of the screen; resize it, move it, and set its opacity and text size. Always dark.
 - **Fast.** Native Rust audio, a two-channel streaming transcript, speculative answering and a pre-warmed prompt cache. Each answer shows how long its first words took.
 - **Small and private.** Tauri shell with a Rust core. Keys live in the OS keychain, audio never touches the web layer, and transcripts are saved only on your computer.
 
@@ -22,10 +23,8 @@ NarenAI listens to both sides of a call, transcribes them live, and shows a natu
 
 1. **Connect your AI.** NarenAI uses your own keys. You pay providers directly, and keys are stored in Keychain / Credential Manager.
    - Deepgram (live transcription): console.deepgram.com
-   - **One** AI for answers, your choice:
-     - OpenAI (default; GPT-6.1 Terra, fast and low cost): platform.openai.com
-     - Anthropic (Claude Opus 5.5): console.anthropic.com
-2. **Add your resume** (required): upload a PDF/Word file or paste it, and choose whether NarenAI remembers it. Optionally add the role and company. NarenAI writes your intro from it.
+   - OpenAI (answers; GPT-6.1 Terra by default, fast and low cost): platform.openai.com
+2. **Add your resume** (required): upload a PDF/Word file or paste it, and choose whether NarenAI remembers it. NarenAI writes your intro from it; adding a different resume starts fresh.
 3. **Start listening** when your call starts. Then use:
 
 | Action | macOS | Windows |
@@ -34,7 +33,7 @@ NarenAI listens to both sides of a call, transcribes them live, and shows a natu
 | Show / hide NarenAI | ⌘⇧Space | Ctrl+Shift+Space |
 | Stop a streaming answer | Esc | Esc |
 
-During a call the panel shows only the current answer, the last thing they said and three buttons: **Answer now**, the transcript toggle and mic pause. Press **End** to finish, then **Summary & feedback** for the questions asked, what went well, what to improve and tips. Copy it with one click; it's also saved as Markdown in the app's data folder (`sessions/`).
+During a call the panel shows only the current answer, the last thing they said and three buttons: **Answer now**, the transcript toggle and mic pause. Press **End** to finish, then **Summary & feedback** for a personal review (by your first name): summary, every question asked, what you did well and where you can improve. **Save for Google Docs** writes it as a Word file to Downloads (Google Docs opens it directly); **Copy** copies it.
 
 **Permissions on macOS:** the first time you start, macOS asks for *Microphone* and *System Audio Recording* access. Capturing the other side needs macOS 14.6 or later; on older versions NarenAI hears only your microphone and tells you so.
 
@@ -104,8 +103,8 @@ npm run dev              # UI only, in a browser, with a scripted demo backend
 Tests:
 
 ```bash
-npm run typecheck && npm test                          # frontend: store, markdown, providers (17 tests)
-cd src-tauri && cargo test                             # Rust: 58 unit + 8 integration tests
+npm run typecheck && npm test                          # frontend: store, markdown, streaming pace (22 tests)
+cd src-tauri && cargo test                             # Rust: 62 unit + 8 integration tests
 cargo clippy --all-targets -- -D warnings
 ```
 

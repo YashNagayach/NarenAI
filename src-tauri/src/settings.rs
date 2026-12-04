@@ -5,16 +5,22 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// How answers should sound. Shown (and editable) in Settings.
-pub const DEFAULT_STYLE: &str = "\
+/// How answers sound. The same for every user (not editable).
+pub const ANSWER_STYLE: &str = "\
 Answer as me, a professional in a real interview, speaking naturally.
 - Sound like a real Indian professional talking, not an AI tool and not a textbook. Natural spoken words like \"basically\", \"so\", \"actually\" or \"like\" are fine where a person would really use them.
 - Be practical, the way an experienced senior engineer answers: what I actually do and why, from real work. No bookish theory.
 - One single paragraph, under 100 words. No bullet points, no headings, no lists.
 - Don't pile on examples; one quick real-world detail is enough when it helps.
-- No code unless the question asks for code.
 - For questions about my projects, experience or behaviour, answer from my resume in the first person.
-- Never say things like \"in an interview I would say\", \"as per my resume\" or \"it's not mentioned in the resume\".";
+- Never say things like \"in an interview I would say\", \"as per my resume\" or \"it's not mentioned in the resume\".
+
+Coding questions are the exception. When I'm asked to write code or solve a coding problem, don't use the paragraph style; use this structure in Markdown:
+**Problem**: restate what's being asked in one or two sentences.
+**Approach**: how to solve it and the intuition behind it, briefly.
+Then the complete solution in one fenced code block tagged with its language (for example ```kotlin), with a short one-line comment for every line of code explaining what it does. Put each comment on its own line directly above the code it explains (not at the end of the line), so lines stay short. Keep lines under about 60 characters. The code must be correct and produce the right output.
+**Complexity**: time and space complexity, each with a one-line reason.
+Write the code in the programming language being discussed in this conversation; if none has come up, use the language my resume shows I use most.";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -25,15 +31,6 @@ pub enum TextSize {
     Large,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Theme {
-    #[default]
-    Dark,
-    Light,
-    System,
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -41,28 +38,19 @@ pub struct Settings {
     pub resume: String,
     /// Keep the resume for future calls (otherwise it lives only until quit).
     pub remember_resume: bool,
-    /// Optional extra notes: the role you're interviewing for, the company…
-    pub context: String,
-    /// How answers should sound.
-    pub answer_style: String,
     /// Pre-written intro (under 100 words), generated from the resume.
     pub intro: String,
-    /// Fingerprint of the resume + style the intro was written from.
+    /// Fingerprint of the resume the intro was written from.
     pub intro_source: u64,
-    /// Comma- or newline-separated names and jargon for the recogniser.
-    pub key_terms: String,
     /// Answer automatically when the other side finishes a question.
     pub auto_answer: bool,
-    /// Speech language ("en", "es", … or "multi").
-    pub language: String,
     pub model: String,
-    /// Provider fast mode (premium pricing).
+    /// OpenAI fast mode (priority processing): faster answers, about 2× the price.
     pub turbo: bool,
     pub always_on_top: bool,
     /// Background opacity of the floating panel, 0.3–1.0.
     pub overlay_opacity: f32,
     pub text_size: TextSize,
-    pub theme: Theme,
     pub onboarded: bool,
 }
 
@@ -71,19 +59,14 @@ impl Default for Settings {
         Self {
             resume: String::new(),
             remember_resume: true,
-            context: String::new(),
-            answer_style: DEFAULT_STYLE.into(),
             intro: String::new(),
             intro_source: 0,
-            key_terms: String::new(),
             auto_answer: true,
-            language: "en".into(),
             model: crate::llm::DEFAULT_MODEL.into(),
             turbo: false,
             always_on_top: true,
             overlay_opacity: 0.6,
             text_size: TextSize::Medium,
-            theme: Theme::Dark,
             onboarded: false,
         }
     }
@@ -100,26 +83,16 @@ fn truncate(s: &mut String, max: usize) {
 }
 
 impl Settings {
-    pub fn key_terms_list(&self) -> Vec<String> {
-        self.key_terms
-            .split([',', '\n'])
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-            .collect()
-    }
-
     /// Fingerprint of what the intro depends on, to know when it's stale.
     pub fn intro_fingerprint(&self) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         self.resume.trim().hash(&mut h);
-        self.answer_style.trim().hash(&mut h);
-        self.context.trim().hash(&mut h);
+        ANSWER_STYLE.hash(&mut h);
         h.finish()
     }
 
-    /// The intro, if it was written from the current resume and style.
+    /// The intro, if it was written from the current resume.
     pub fn fresh_intro(&self) -> Option<&str> {
         let intro = self.intro.trim();
         (!intro.is_empty() && self.intro_source == self.intro_fingerprint()).then_some(intro)
@@ -130,19 +103,16 @@ impl Settings {
         if !crate::llm::MODELS.iter().any(|m| m.id == self.model) {
             self.model = crate::llm::DEFAULT_MODEL.into();
         }
-        if self.language.trim().is_empty() {
-            self.language = "en".into();
-        }
-        if self.answer_style.trim().is_empty() {
-            self.answer_style = DEFAULT_STYLE.into();
-        }
         if !self.overlay_opacity.is_finite() {
             self.overlay_opacity = 0.6;
         }
         self.overlay_opacity = self.overlay_opacity.clamp(0.3, 1.0);
         truncate(&mut self.resume, 60_000);
-        truncate(&mut self.context, 20_000);
-        truncate(&mut self.answer_style, 8_000);
+        // A new resume means a fresh start: the old intro no longer applies.
+        if self.fresh_intro().is_none() {
+            self.intro.clear();
+            self.intro_source = 0;
+        }
         self
     }
 
@@ -190,28 +160,32 @@ mod tests {
         let dir = tmpdir("rt");
         let s = Settings {
             resume: "Android engineer, 5 years".into(),
-            context: "Interviewing at Acme".into(),
             ..Default::default()
         };
         save(&dir, &s).unwrap();
         assert_eq!(load(&dir), s);
-        // Files from v0.1 had mode/answerLength; they must still load.
-        std::fs::write(path(&dir), r#"{"mode":"sales","answerLength":"short","autoAnswer":false}"#).unwrap();
+        // Files from older versions had mode/context/answerStyle/theme/language.
+        std::fs::write(
+            path(&dir),
+            r#"{"mode":"sales","context":"x","answerStyle":"y","theme":"light","language":"hi","autoAnswer":false,"model":"claude-opus-5-5"}"#,
+        )
+        .unwrap();
         let old = load(&dir);
         assert!(!old.auto_answer);
-        assert_eq!(old.answer_style, DEFAULT_STYLE);
+        assert_eq!(old.model, crate::llm::DEFAULT_MODEL, "Anthropic models are no longer offered");
         std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
     fn forgets_resume_on_disk_when_not_remembered() {
         let dir = tmpdir("forget");
-        let s = Settings {
+        let mut s = Settings {
             resume: "secret resume".into(),
             intro: "Hi, I'm…".into(),
             remember_resume: false,
             ..Default::default()
         };
+        s.intro_source = s.intro_fingerprint();
         save(&dir, &s).unwrap();
         let loaded = load(&dir);
         assert!(loaded.resume.is_empty());
@@ -221,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn intro_goes_stale_when_resume_changes() {
+    fn a_new_resume_drops_the_old_intro() {
         let mut s = Settings {
             resume: "v1".into(),
             intro: "Hello".into(),
@@ -231,21 +205,28 @@ mod tests {
         assert_eq!(s.fresh_intro(), Some("Hello"));
         s.resume = "v2".into();
         assert_eq!(s.fresh_intro(), None);
+        let s = s.sanitized();
+        assert!(s.intro.is_empty(), "stale intro is cleared");
     }
 
     #[test]
     fn sanitizes_values() {
         let s = Settings {
             model: "gpt-whatever".into(),
-            key_terms: "Acme, Kubernetes\nJane Doe,,".into(),
             overlay_opacity: 5.0,
-            answer_style: "  ".into(),
             ..Default::default()
         }
         .sanitized();
         assert_eq!(s.model, crate::llm::DEFAULT_MODEL);
-        assert_eq!(s.key_terms_list(), vec!["Acme", "Kubernetes", "Jane Doe"]);
         assert_eq!(s.overlay_opacity, 1.0);
-        assert_eq!(s.answer_style, DEFAULT_STYLE);
+    }
+
+    #[test]
+    fn style_covers_coding_questions() {
+        assert!(ANSWER_STYLE.contains("**Problem**"));
+        assert!(ANSWER_STYLE.contains("comment for every line"));
+        assert!(ANSWER_STYLE.contains("directly above the code"));
+        assert!(ANSWER_STYLE.contains("**Complexity**"));
+        assert!(ANSWER_STYLE.contains("language being discussed"));
     }
 }

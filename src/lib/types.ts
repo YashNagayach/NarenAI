@@ -5,25 +5,18 @@ export type AiProvider = "openai" | "anthropic";
 export type SessionState = "idle" | "connecting" | "live" | "reconnecting" | "error";
 export type AnswerKind = "auto" | "manual" | "ask" | "intro";
 export type TextSize = "small" | "medium" | "large";
-export type Theme = "dark" | "light" | "system";
 
 export interface Settings {
   resume: string;
   rememberResume: boolean;
-  /** Optional extra notes: role, company, anything to keep in mind. */
-  context: string;
-  answerStyle: string;
   intro: string;
   introSource: number;
-  keyTerms: string;
   autoAnswer: boolean;
-  language: string;
   model: string;
   turbo: boolean;
   alwaysOnTop: boolean;
   overlayOpacity: number;
   textSize: TextSize;
-  theme: Theme;
   onboarded: boolean;
 }
 
@@ -49,7 +42,6 @@ export interface Bootstrap {
   models: ModelOption[];
   shortcuts: Shortcuts;
   introFresh: boolean;
-  defaultAnswerStyle: string;
 }
 
 export interface Turn {
