@@ -3,7 +3,7 @@
 // URL params: ?demo=onboarding | idle | noresume | live | code | ended
 
 import type { Backend } from "./api";
-import type { Bootstrap, PastCall, PendingQuestion, QuickAction, Settings, Turn, UiEvent } from "./types";
+import type { Bootstrap, PastCall, Settings, Turn, UiEvent } from "./types";
 
 const CODE_Q = "Can you write a program to identify even and odd numbers?";
 
@@ -55,18 +55,6 @@ const NOTES =
   "**Where you can improve**\n- You didn't answer the lifecycle question yourself; mention onDestroy and process death explicitly\n\n" +
   "**Tips for next time**\n- Tie each concept to a bug you actually fixed\n- Keep answers under a minute";
 
-const ACTION_TEXT: Record<QuickAction, [string, string]> = {
-  recap: [
-    "Recap so far",
-    "- Intro and a quick walk through your background\n- You were asked to explain the activity lifecycle\n\n**On the table now:** the activity lifecycle in Android.",
-  ],
-  followUps: [
-    "Questions I could ask",
-    "1. How is the Android team split between the payments and growth work?\n2. What does a typical release cycle look like for you?\n3. What would a great first 90 days look like in this role?",
-  ],
-  factCheck: ["Fact check", "Nothing said so far is wrong."],
-};
-
 const CALLS: PastCall[] = [
   {
     id: "2026-12-03 10-02-11.md",
@@ -100,15 +88,12 @@ export function createMockBackend(): Backend {
     overlayOpacity: 0.6,
     textSize: "medium",
     onboarded: !onboarding,
-    callLanguage: "en",
-    answerLanguage: "",
     saveHistory: true,
     keepDays: 30,
     optOutOfTraining: true,
     autoStop: true,
   };
   let calls = demo === "nocalls" ? [] : [...CALLS];
-  let pending: PendingQuestion[] = [];
   let introFresh = !onboarding && demo !== "noresume";
   const keys = { deepgram: !onboarding, openai: !onboarding, anthropic: false };
 
@@ -125,13 +110,13 @@ export function createMockBackend(): Backend {
     later(startDelay, step);
   }
 
-  function answer(kind: "auto" | "manual" | "ask" | "action", question: string, text?: string) {
+  function answer(kind: "auto" | "manual" | "ask", question: string) {
     const id = ++answerId;
     const t0 = performance.now();
     let first: number | null = null;
     emit({ type: "answerStart", id, kind, question, replaces: null });
     streamText(
-      text ?? (question === CODE_Q ? CODE_ANSWER : ANSWER),
+      question === CODE_Q ? CODE_ANSWER : ANSWER,
       (t) => {
         if (first === null) first = Math.round(performance.now() - t0);
         emit({ type: "answerDelta", id, text: t });
@@ -150,13 +135,7 @@ export function createMockBackend(): Backend {
       later(at, () => emit({ type: "turn", turn }));
       later(at + (fast ? 0 : 700), () => {
         emit({ type: "turn", turn: { ...turn, text: line.text, interim: "", open: false } });
-        if (line.speaker === "them" && line.text.endsWith("?")) {
-          if (settings.autoAnswer) answer("auto", line.text);
-          else {
-            pending = [...pending, { id, text: line.text }];
-            emit({ type: "pending", questions: pending });
-          }
-        }
+        if (line.speaker === "them" && line.text.endsWith("?") && settings.autoAnswer) answer("auto", line.text);
       });
     }
   }
@@ -165,7 +144,6 @@ export function createMockBackend(): Backend {
 
   const start = async (continueCall = false) => {
     if (!continueCall) emit({ type: "transcriptCleared" });
-    emit({ type: "paused", on: false });
     emit({ type: "status", state: "connecting", message: null });
     later(350, () => emit({ type: "status", state: "live", message: null }));
     levelTimer = window.setInterval(() => {
@@ -192,7 +170,7 @@ export function createMockBackend(): Backend {
   const base: Omit<Bootstrap, "settings" | "hasAnthropicKey" | "hasOpenaiKey" | "hasDeepgramKey" | "introFresh"> = {
     live: false,
     platform: navigator.platform.toLowerCase().includes("mac") ? "macos" : "windows",
-    version: "0.5.0",
+    version: "0.5.1",
     models: [
       { id: "gpt-6.1-terra", label: "GPT-6.1 Terra — fast, recommended for live calls", provider: "openai" },
       { id: "gpt-6-luna", label: "GPT-6 Luna — fastest, lowest cost", provider: "openai" },
@@ -203,12 +181,6 @@ export function createMockBackend(): Backend {
       { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — fastest, lowest cost", provider: "anthropic" },
     ],
     shortcuts: { answer: "⌘⇧↩", toggle: "⌘⇧Space", mode: "⌘⇧." },
-    languages: [
-      { code: "en", label: "English" },
-      { code: "multi", label: "Mixed (switches language)" },
-      { code: "hi", label: "Hindi" },
-      { code: "es", label: "Spanish" },
-    ],
     keepDaysChoices: [1, 7, 30, 90, 0],
   };
 
@@ -237,27 +209,8 @@ export function createMockBackend(): Backend {
       window.clearInterval(levelTimer);
       emit({ type: "status", state: "idle", message: null });
     },
-    answerNow: async () => {
-      pending = [];
-      emit({ type: "pending", questions: [] });
-      answer("manual", SCRIPT[2]!.text);
-    },
+    answerNow: async () => answer("manual", SCRIPT[2]!.text),
     ask: async (text) => answer("ask", text),
-    quickAction: async (action) => {
-      const [label, text] = ACTION_TEXT[action];
-      answer("action", label, text);
-    },
-    answerTurn: async (turnId) => {
-      const q = pending.find((p) => p.id === turnId);
-      pending = pending.filter((p) => p.id !== turnId);
-      emit({ type: "pending", questions: pending });
-      if (q) answer("manual", q.text);
-    },
-    setPaused: async (on) => emit({ type: "paused", on }),
-    clearContext: async () => {
-      pending = [];
-      emit({ type: "contextCleared" });
-    },
     listCalls: async () => calls,
     readCall: async (id) => {
       const c = calls.find((x) => x.id === id);

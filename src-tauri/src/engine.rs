@@ -1,7 +1,6 @@
 //! Session orchestration: audio → STT → transcript → question detection →
 //! streamed suggestions, plus notes at the end of a call.
 
-use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -16,7 +15,7 @@ use crate::audio::{self, mixer, mixer::Mixer, CaptureHandle, Source};
 use crate::detector::{is_intro_question, is_question, similarity, word_count};
 use crate::llm::{AiProvider, Answerer, Prompt, RequestOptions};
 use crate::history::{self, PastCall};
-use crate::prompts::{self, Action};
+use crate::prompts;
 use crate::secrets::{Provider, Secrets};
 use crate::settings::{self, Settings};
 use crate::stt::{self, SttConfig, SttEvent, SttStatus};
@@ -36,16 +35,6 @@ const LIVE_CONTEXT_CHARS: usize = 8_000;
 const NOTES_CONTEXT_CHARS: usize = 400_000;
 /// With auto-stop on, stop listening after this long with nobody speaking.
 const AUTO_STOP_AFTER: Duration = Duration::from_secs(10 * 60);
-/// Detected questions offered as one-click chips in manual mode.
-const MAX_PENDING: usize = 3;
-
-/// A question they asked that hasn't been answered yet.
-#[derive(Serialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct PendingQuestion {
-    pub id: u64,
-    pub text: String,
-}
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -53,12 +42,6 @@ pub enum UiEvent {
     Status { state: &'static str, message: Option<String> },
     /// Auto/manual answering was switched (from the UI or the shortcut).
     AutoAnswer { on: bool },
-    /// Listening was paused or resumed: while paused no audio leaves the computer.
-    Paused { on: bool },
-    /// Questions they asked that haven't been answered yet (oldest first).
-    Pending { questions: Vec<PendingQuestion> },
-    /// "Clear": the transcript and answers so far were forgotten; the call goes on.
-    ContextCleared,
     Notice { level: &'static str, message: String },
     Levels { them: f32, you: f32 },
     Turn { turn: Turn },
@@ -82,7 +65,6 @@ pub enum AnswerKind {
     Auto,
     Manual,
     Ask,
-    Action,
     Intro,
 }
 
@@ -92,7 +74,6 @@ impl AnswerKind {
             AnswerKind::Auto => "auto",
             AnswerKind::Manual => "manual",
             AnswerKind::Ask => "ask",
-            AnswerKind::Action => "action",
             AnswerKind::Intro => "intro",
         }
     }
@@ -137,16 +118,8 @@ struct State {
     last_llm: Instant,
     session_started: Option<chrono::DateTime<chrono::Local>>,
     last_notes: String,
-    /// Listening paused: neither side's audio is sent anywhere.
-    paused: bool,
-    /// Your microphone alone is paused.
-    mic_muted: bool,
     /// When anyone last said something (for auto-stop).
     last_heard: Instant,
-    /// Questions answered one by one from their chips.
-    asked_turns: HashSet<u64>,
-    /// The pending questions the UI last saw.
-    pending_sent: Vec<PendingQuestion>,
 }
 
 pub struct Engine {
@@ -190,11 +163,7 @@ impl Engine {
                 last_llm: Instant::now(),
                 session_started: None,
                 last_notes: String::new(),
-                paused: false,
-                mic_muted: false,
                 last_heard: Instant::now(),
-                asked_turns: HashSet::new(),
-                pending_sent: Vec::new(),
             }),
         })
     }
@@ -263,22 +232,17 @@ impl Engine {
             } else {
                 st.transcript = Arc::new(Mutex::new(Transcript::new()));
                 st.answered_through = 0;
-                st.asked_turns.clear();
                 st.session_started = Some(chrono::Local::now());
             }
             st.group = None;
             st.last_notes.clear();
-            st.paused = false;
-            st.mic_muted = false;
             st.last_heard = Instant::now();
-            st.pending_sent.clear();
             (st.settings.clone(), resume)
         };
         let (settings, resumed) = settings;
         if !resumed {
             self.send(UiEvent::TranscriptCleared);
         }
-        self.send(UiEvent::Paused { on: false });
         self.send(UiEvent::Status { state: "connecting", message: None });
 
         let (chunk_tx, chunk_rx) = crossbeam_channel::bounded::<audio::Chunk>(512);
@@ -318,7 +282,7 @@ impl Engine {
         let (status_tx, status_rx) = mpsc::unbounded_channel();
         let stt_cfg = SttConfig {
             api_key: deepgram,
-            language: settings.call_language.clone(),
+            language: "en".into(),
             key_terms: Vec::new(),
             endpoint: stt::DEEPGRAM_URL.into(),
             opt_out_of_training: settings.opt_out_of_training,
@@ -362,46 +326,9 @@ impl Engine {
     }
 
     pub fn set_muted(&self, muted: bool) {
-        let mut st = self.state.lock();
-        st.mic_muted = muted;
-        Self::apply_mutes(&st);
-    }
-
-    /// Pause or resume listening to both sides. While paused nothing is
-    /// captured into the stream, so no audio leaves the computer.
-    pub fn set_paused(&self, on: bool) {
-        {
-            let mut st = self.state.lock();
-            if st.live.is_none() {
-                return;
-            }
-            st.paused = on;
-            st.last_heard = Instant::now();
-            Self::apply_mutes(&st);
+        if let Some(live) = &self.state.lock().live {
+            live.mixer.lock().set_muted(Source::You, muted);
         }
-        self.send(UiEvent::Paused { on });
-    }
-
-    fn apply_mutes(st: &State) {
-        if let Some(live) = &st.live {
-            let mut m = live.mixer.lock();
-            m.set_muted(Source::Them, st.paused);
-            m.set_muted(Source::You, st.paused || st.mic_muted);
-        }
-    }
-
-    /// Forget the transcript and answers so far; the call carries on.
-    pub fn clear_context(&self) {
-        self.cancel_answer();
-        {
-            let mut st = self.state.lock();
-            st.transcript = Arc::new(Mutex::new(Transcript::new()));
-            st.group = None;
-            st.answered_through = 0;
-            st.asked_turns.clear();
-            st.pending_sent.clear();
-        }
-        self.send(UiEvent::ContextCleared);
     }
 
     async fn event_loop(
@@ -472,9 +399,6 @@ impl Engine {
 
         let (group_id, text) = self.add_to_group(&update.turn);
         if !auto {
-            if update.closed {
-                self.publish_pending();
-            }
             return;
         }
         // Answer only once they've finished speaking (the recogniser's
@@ -566,64 +490,6 @@ impl Engine {
             let id = self.answer_question(AnswerKind::Auto, text.to_string(), replaces);
             self.remember_answer(group_id, id);
         }
-        self.publish_pending();
-    }
-
-    /// Questions they asked (closed turns) since the last answer that
-    /// haven't been answered one by one: the chips shown in manual mode.
-    fn pending_questions(&self) -> Vec<PendingQuestion> {
-        let st = self.state.lock();
-        let t = st.transcript.lock();
-        let mut out: Vec<PendingQuestion> = t
-            .turns()
-            .iter()
-            .rev()
-            .take_while(|turn| turn.id > st.answered_through)
-            .filter(|turn| turn.speaker == Speaker::Them && !turn.open && !st.asked_turns.contains(&turn.id))
-            .filter_map(|turn| {
-                let text = turn.full_text();
-                (is_question(&text) || is_intro_question(&text)).then_some(PendingQuestion { id: turn.id, text })
-            })
-            .take(MAX_PENDING)
-            .collect();
-        out.reverse();
-        out
-    }
-
-    /// Tell the UI about pending questions when the list changes.
-    fn publish_pending(&self) {
-        let questions = self.pending_questions();
-        {
-            let mut st = self.state.lock();
-            if st.pending_sent == questions {
-                return;
-            }
-            st.pending_sent = questions.clone();
-        }
-        self.send(UiEvent::Pending { questions });
-    }
-
-    /// Answer one detected question (a chip), whatever else is pending.
-    pub fn answer_turn(self: &Arc<Self>, turn_id: u64) {
-        let text = {
-            let mut st = self.state.lock();
-            let text = st
-                .transcript
-                .lock()
-                .turns()
-                .iter()
-                .find(|t| t.id == turn_id)
-                .map(|t| t.full_text())
-                .filter(|t| !t.is_empty());
-            if text.is_some() {
-                st.asked_turns.insert(turn_id);
-            }
-            text
-        };
-        if let Some(q) = text {
-            self.answer_question(AnswerKind::Manual, q, None);
-        }
-        self.publish_pending();
     }
 
     fn remember_answer(&self, group_id: u64, answer_id: Option<u64>) {
@@ -640,7 +506,7 @@ impl Engine {
             let live = st.live.is_some();
             (
                 live && st.last_llm.elapsed() >= KEEP_WARM_AFTER,
-                live && st.settings.auto_stop && !st.paused && st.last_heard.elapsed() >= AUTO_STOP_AFTER,
+                live && st.settings.auto_stop && st.last_heard.elapsed() >= AUTO_STOP_AFTER,
             )
         };
         if quiet {
@@ -780,7 +646,6 @@ impl Engine {
         match question {
             Some(q) => {
                 self.answer_question(AnswerKind::Manual, q, None);
-                self.publish_pending();
             }
             None => self.send(UiEvent::Notice {
                 level: "info",
@@ -808,30 +673,12 @@ impl Engine {
         self.set_auto_answer(on);
     }
 
-    /// A typed question. `think_harder` gives the model more reasoning time
-    /// (slower, better for tricky or coding questions).
-    pub fn ask(self: &Arc<Self>, text: String, think_harder: bool) {
+    pub fn ask(self: &Arc<Self>, text: String) {
         let text = text.trim().to_string();
         if text.is_empty() {
             return;
         }
-        let q = text.clone();
-        self.fire_with(AnswerKind::Ask, text, None, !think_harder, move |t| prompts::direct_question(t, &q));
-    }
-
-    /// One-click help: recap, questions to ask, fact check.
-    pub fn quick_action(self: &Arc<Self>, action: Action) {
-        let empty = self.state.lock().transcript.lock().is_empty();
-        if empty {
-            self.send(UiEvent::Notice {
-                level: "info",
-                message: "Nothing has been said yet.".into(),
-            });
-            return;
-        }
-        // Fact-checking benefits from a little more reasoning.
-        let live = action != Action::FactCheck;
-        self.fire_with(AnswerKind::Action, action.label().into(), None, live, move |t| prompts::action(action, t));
+        self.fire(AnswerKind::Ask, text, None);
     }
 
     pub fn cancel_answer(&self) {
@@ -842,22 +689,8 @@ impl Engine {
         }
     }
 
-    /// Stream a suggested reply. Returns the answer id, or None if it couldn't start.
+    /// Stream an AI answer. Returns the answer id, or None if it couldn't start.
     fn fire(self: &Arc<Self>, kind: AnswerKind, question: String, replaces: Option<u64>) -> Option<u64> {
-        let q = question.clone();
-        self.fire_with(kind, question, replaces, true, move |t| prompts::suggest_reply(t, &q))
-    }
-
-    /// Stream an AI answer whose request is built from the recent transcript.
-    /// `live`: lowest-latency reasoning; otherwise a little more thinking.
-    fn fire_with(
-        self: &Arc<Self>,
-        kind: AnswerKind,
-        question: String,
-        replaces: Option<u64>,
-        live: bool,
-        make_request: impl FnOnce(&str) -> String,
-    ) -> Option<u64> {
         let trigger = Instant::now();
         let key = match self.answer_key() {
             Ok(k) => k,
@@ -876,7 +709,10 @@ impl Engine {
             (st.next_id, st.settings.clone(), text)
         };
 
-        let user_text = make_request(&transcript_text);
+        let user_text = match kind {
+            AnswerKind::Auto | AnswerKind::Manual | AnswerKind::Intro => prompts::suggest_reply(&transcript_text, &question),
+            AnswerKind::Ask => prompts::direct_question(&transcript_text, &question),
+        };
         self.send(UiEvent::AnswerStart {
             id,
             kind: kind.as_str(),
@@ -896,7 +732,7 @@ impl Engine {
             let mut first: Option<Duration> = None;
             let emit = this.emit.clone();
             let result = answerer
-                .stream(&Self::options(&settings, "low"), &prompt, live, |t| {
+                .stream(&Self::options(&settings, "low"), &prompt, true, |t| {
                     if first.is_none() {
                         first = Some(trigger.elapsed());
                     }
@@ -1271,43 +1107,6 @@ mod tests {
         assert!(e.unanswered_question().is_none(), "nothing new to answer");
     }
 
-    fn last_pending(events: &[UiEvent]) -> Option<Vec<String>> {
-        events.iter().rev().find_map(|ev| match ev {
-            UiEvent::Pending { questions } => Some(questions.iter().map(|q| q.text.clone()).collect()),
-            _ => None,
-        })
-    }
-
-    #[test]
-    fn manual_mode_offers_each_question_as_a_chip() {
-        let (e, events) = engine();
-        e.set_auto_answer(false);
-        e.on_stt(transcript_ev(0, "What is a coroutine?", true, true));
-        e.on_stt(transcript_ev(0, "Okay, let me share my screen.", true, true));
-        e.on_stt(transcript_ev(0, "How does cancellation work?", true, true));
-        assert_eq!(
-            last_pending(&events.lock()).unwrap(),
-            vec!["What is a coroutine?", "How does cancellation work?"],
-            "only questions, oldest first"
-        );
-        let first = e.pending_questions()[0].id;
-        e.answer_turn(first);
-        assert_eq!(last_pending(&events.lock()).unwrap(), vec!["How does cancellation work?"]);
-        e.answer_now();
-        assert_eq!(last_pending(&events.lock()).unwrap(), Vec::<String>::new());
-    }
-
-    #[test]
-    fn clear_forgets_the_conversation_so_far() {
-        let (e, events) = engine();
-        e.set_auto_answer(false);
-        e.on_stt(transcript_ev(0, "What is a coroutine?", true, true));
-        e.clear_context();
-        assert!(events.lock().iter().any(|ev| matches!(ev, UiEvent::ContextCleared)));
-        assert!(e.unanswered_question().is_none());
-        assert!(e.state.lock().transcript.lock().is_empty());
-    }
-
     #[test]
     fn calls_are_saved_only_when_history_is_on() {
         let (e, _events) = engine();
@@ -1323,16 +1122,6 @@ mod tests {
         assert!(e.read_call(&calls[0].id).unwrap().contains("Them: What is a coroutine?"));
         assert_eq!(e.delete_all_calls(), 1);
         assert!(e.list_calls().is_empty());
-    }
-
-    #[test]
-    fn quick_actions_need_something_said_first() {
-        let (e, events) = engine();
-        e.quick_action(Action::Recap);
-        assert!(events
-            .lock()
-            .iter()
-            .any(|ev| matches!(ev, UiEvent::Notice { message, .. } if message.contains("Nothing has been said"))));
     }
 
     #[test]

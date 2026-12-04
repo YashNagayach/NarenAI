@@ -79,14 +79,11 @@ If there's no release yet, open the **Actions** tab. If no **Release** run is li
 5. Try the other features:
    - **Answer now:** ⌘⇧↩ on Mac, Ctrl+Shift+Enter on Windows.
    - **Auto / Manual:** click the **Auto** button at the top (or press ⌘⇧. on Mac, Ctrl+Shift+. on Windows) to switch to **Manual**. In Manual, NarenAI waits: nothing is answered until you press **Answer now**, and it then answers everything they asked since you last spoke, even if they paused a lot. Handy for interviewers who think out loud. Press it again to go back to Auto.
-   - In **Manual**, each question they ask also appears as a small chip above the buttons. Click one to answer just that question.
-   - The chips **Recap**, **Questions to ask** and **Fact check** give one-click help. **Ask…** (or ⌘Enter / Ctrl+Enter) lets you type a question; the ⚡ button makes NarenAI think harder (slower, better for tricky or coding questions).
-   - **Pause** (⏸) stops NarenAI hearing both sides until you press ▶. **Clear** (⌘R / Ctrl+R) makes it forget the conversation so far.
    - Tap the **lines icon** to show the full transcript.
-6. Press **End**, then **Generate Summary/Feedback**. You get a personal review: a summary, every question you were asked, what you did well, where you can improve, tips, and a thank-you email you can send. Click **Download now** to get it as a Word file in Downloads; drag that into Google Drive to open it in Google Docs.
+6. Press **End**, then **Generate Summary/Feedback**. You get a personal review: a summary, every question you were asked, what you did well, where you can improve and tips. Click **Download now** to get it as a Word file in Downloads; drag that into Google Drive to open it in Google Docs.
    - If the call carries on, **Continue this call** starts listening again without losing the transcript.
    - **Past calls** lists your saved calls. Open one to read, copy, download or delete it.
-7. Have a look at **Settings → Language** (the language spoken on your calls, and the language for answers) and **Settings → Privacy** (how long calls are kept, the Deepgram training opt-out, auto-stop and Delete all). What each one does is in [PRIVACY.md](PRIVACY.md).
+7. Have a look at **Settings → Privacy**: how long calls are kept, the Deepgram training opt-out, auto-stop and Delete all. What each one does is in [PRIVACY.md](PRIVACY.md).
 
 ### 5. Tell me what you saw
 Copy this checklist into a message and fill it in:
@@ -100,8 +97,6 @@ Suggested reply appeared by itself: yes / no
 "First words in … s" numbers:     …, …, …
 Answer now shortcut worked:       yes / no
 Auto/Manual switch worked:        yes / no
-Recap / Questions / Fact check:   yes / no
-Pause and Clear worked:           yes / no
 Past calls listed the call:       yes / no
 Notes after End worked:           yes / no
 Anything confusing or slow:       …

@@ -51,7 +51,6 @@ export function SettingsSheet({
       setDeleteState("idle");
     }
   };
-  const mod = boot.platform === "macos" ? "⌘" : "Ctrl+";
   const keepLabel = (d: number) => (d === 0 ? "Until I delete them" : d === 1 ? "1 day" : `${d} days`);
   const closeRef = useRef<HTMLButtonElement>(null);
   const keySaved = async (w: string | null) => {
@@ -119,34 +118,6 @@ export function SettingsSheet({
               checked={s.turbo}
               onChange={(turbo) => update({ turbo }, true)}
             />
-          </section>
-
-          <section>
-            <h3>Language</h3>
-            <label className="field">
-              <span>Language spoken on calls</span>
-              <select value={s.callLanguage} onChange={(e) => update({ callLanguage: e.target.value }, true)}>
-                {boot.languages.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-              <span className="field-hint">Used for transcription. Takes effect from your next call.</span>
-            </label>
-            <label className="field">
-              <span>Answer in</span>
-              <select value={s.answerLanguage} onChange={(e) => update({ answerLanguage: e.target.value }, true)}>
-                <option value="">The language of the call</option>
-                {boot.languages
-                  .filter((l) => l.code !== "multi")
-                  .map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.label}
-                    </option>
-                  ))}
-              </select>
-            </label>
           </section>
 
           <section>
@@ -242,18 +213,6 @@ export function SettingsSheet({
               <dd>
                 <kbd>{boot.shortcuts.mode}</kbd>
               </dd>
-              <dt>During a call, in NarenAI: answer now</dt>
-              <dd>
-                <kbd>Tab</kbd>
-              </dd>
-              <dt>Ask NarenAI</dt>
-              <dd>
-                <kbd>{mod}Enter</kbd>
-              </dd>
-              <dt>Clear the conversation so far</dt>
-              <dd>
-                <kbd>{mod}R</kbd>
-              </dd>
             </dl>
           </section>
 
@@ -267,7 +226,7 @@ export function SettingsSheet({
 
           <p className="fineprint">
             NarenAI has no account and no server of its own. During a call, audio goes straight from this computer to Deepgram for
-            transcription (long silences and paused time are never sent) and text goes to OpenAI for answers, using your own keys. OpenAI
+            transcription (long silences are never sent) and text goes to OpenAI for answers, using your own keys. OpenAI
             is asked not to store answers. Keys stay in your system keychain; saved calls stay on this computer. NarenAI {boot.version}
           </p>
         </div>

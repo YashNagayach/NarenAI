@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { createMockBackend } from "./mock";
-import type { Bootstrap, PastCall, Provider, QuickAction, Settings, UiEvent } from "./types";
+import type { Bootstrap, PastCall, Provider, Settings, UiEvent } from "./types";
 
 export interface Backend {
   bootstrap(): Promise<Bootstrap>;
@@ -14,15 +14,7 @@ export interface Backend {
   startSession(continueCall?: boolean): Promise<void>;
   stopSession(): Promise<void>;
   answerNow(): Promise<void>;
-  /** A typed question; `thinkHarder` trades speed for more reasoning. */
-  ask(text: string, thinkHarder?: boolean): Promise<void>;
-  quickAction(action: QuickAction): Promise<void>;
-  /** Answer one detected question (a chip). */
-  answerTurn(turnId: number): Promise<void>;
-  /** Pause listening to both sides: no audio leaves the computer. */
-  setPaused(paused: boolean): Promise<void>;
-  /** Forget the transcript and answers so far; the call goes on. */
-  clearContext(): Promise<void>;
+  ask(text: string): Promise<void>;
   listCalls(): Promise<PastCall[]>;
   readCall(id: string): Promise<string>;
   deleteCall(id: string): Promise<void>;
@@ -53,11 +45,7 @@ function tauriBackend(): Backend {
     startSession: (continueCall = false) => invoke("start_session", { continueCall }),
     stopSession: () => invoke("stop_session"),
     answerNow: () => invoke("answer_now"),
-    ask: (text, thinkHarder = false) => invoke("ask", { text, thinkHarder }),
-    quickAction: (action) => invoke("quick_action", { action }),
-    answerTurn: (turnId) => invoke("answer_turn", { turnId }),
-    setPaused: (paused) => invoke("set_paused", { paused }),
-    clearContext: () => invoke("clear_context"),
+    ask: (text) => invoke("ask", { text }),
     listCalls: () => invoke<PastCall[]>("list_calls"),
     readCall: (id) => invoke<string>("read_call", { id }),
     deleteCall: (id) => invoke("delete_call", { id }),

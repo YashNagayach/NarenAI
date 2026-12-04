@@ -99,16 +99,6 @@ export const Lines = (p: P) => (
     <path d="M4 7h16M4 12h16M4 17h10" />
   </svg>
 );
-export const Pause = (p: P) => (
-  <svg {...base} {...p}>
-    <path d="M9 5v14M15 5v14" />
-  </svg>
-);
-export const Play = (p: P) => (
-  <svg {...base} {...p}>
-    <path d="M7 4.5v15l12-7.5z" />
-  </svg>
-);
 export const Trash = (p: P) => (
   <svg {...base} {...p}>
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />

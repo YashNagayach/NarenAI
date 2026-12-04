@@ -2,28 +2,10 @@ import { describe, expect, it } from "vitest";
 import { initialState, reduce } from "./store";
 import { parseCall } from "./history";
 
-const turn = { id: 1, speaker: "them" as const, text: "What is a coroutine?", interim: "", open: false, start: 0 };
-
-describe("live insights state", () => {
-  it("tracks pause, pending questions and clear without ending the call", () => {
+describe("continuing a call", () => {
+  it("a continued call gets a fresh review", () => {
     let s = reduce(initialState, { type: "status", state: "live", message: null }, 1000);
-    s = reduce(s, { type: "turn", turn });
-    s = reduce(s, { type: "paused", on: true });
-    s = reduce(s, { type: "pending", questions: [{ id: 1, text: turn.text }] });
-    expect(s.paused).toBe(true);
-    expect(s.pending).toHaveLength(1);
-    s = reduce(s, { type: "contextCleared" });
-    expect(s.turns).toHaveLength(0);
-    expect(s.pending).toHaveLength(0);
-    expect(s.startedAt).toBe(1000);
-    expect(s.session).toBe("live");
-  });
-
-  it("an ended call is not paused and a continued call gets a fresh review", () => {
-    let s = reduce(initialState, { type: "status", state: "live", message: null }, 1000);
-    s = reduce(s, { type: "paused", on: true });
     s = reduce(s, { type: "status", state: "idle", message: null }, 2000);
-    expect(s.paused).toBe(false);
     s = reduce(s, { type: "notesStart" });
     s = reduce(s, { type: "notesDone", savedTo: null });
     expect(s.notes.status).toBe("done");

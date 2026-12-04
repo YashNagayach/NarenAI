@@ -1,4 +1,4 @@
-import type { AnswerKind, PendingQuestion, SessionState, Turn, UiEvent } from "./types";
+import type { AnswerKind, SessionState, Turn, UiEvent } from "./types";
 
 export interface Answer {
   id: number;
@@ -35,10 +35,6 @@ export interface AppState {
   answers: Answer[];
   notices: Notice[];
   notes: NotesState;
-  /** Listening is paused (nothing is being captured). */
-  paused: boolean;
-  /** Detected questions not answered yet, oldest first. */
-  pending: PendingQuestion[];
 }
 
 export const initialState: AppState = {
@@ -50,8 +46,6 @@ export const initialState: AppState = {
   answers: [],
   notices: [],
   notes: { status: "idle", text: "", savedTo: null, error: null },
-  paused: false,
-  pending: [],
 };
 
 const MAX_TURNS = 600;
@@ -81,24 +75,15 @@ export function reduce(state: AppState, ev: Action, now: number = Date.now()): A
         sessionMessage: ev.message,
         startedAt: !wasActive && isActive ? now : state.startedAt,
         endedAt: wasActive && !isActive ? now : isActive ? null : state.endedAt,
-        // A (continued) call needs a fresh review; an ended call isn't paused.
+        // A continued call needs a fresh review.
         notes: !wasActive && isActive ? initialState.notes : state.notes,
-        paused: isActive ? state.paused : false,
-        pending: isActive ? state.pending : [],
       };
     }
-    case "paused":
-      return { ...state, paused: ev.on };
-    case "pending":
-      return { ...state, pending: ev.questions };
-    case "contextCleared":
-      return { ...state, turns: [], answers: [], pending: [] };
     case "transcriptCleared": {
       return {
         ...state,
         turns: [],
         answers: [],
-        pending: [],
         notes: initialState.notes,
         startedAt: null,
         endedAt: null,

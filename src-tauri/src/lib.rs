@@ -37,13 +37,6 @@ struct ModelOption {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct LanguageOption {
-    code: &'static str,
-    label: &'static str,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 struct Bootstrap {
     settings: Settings,
     has_anthropic_key: bool,
@@ -56,7 +49,6 @@ struct Bootstrap {
     shortcuts: Shortcuts,
     /// The saved intro matches the current resume and style.
     intro_fresh: bool,
-    languages: Vec<LanguageOption>,
     keep_days_choices: &'static [u32],
 }
 
@@ -98,10 +90,6 @@ fn bootstrap(engine: EngineState<'_>) -> Bootstrap {
             })
             .collect(),
         shortcuts: shortcut_labels(),
-        languages: settings::CALL_LANGUAGES
-            .iter()
-            .map(|(code, label)| LanguageOption { code, label })
-            .collect(),
         keep_days_choices: settings::KEEP_DAYS_CHOICES,
     }
 }
@@ -177,28 +165,8 @@ fn answer_now(engine: EngineState<'_>) {
 }
 
 #[tauri::command]
-fn ask(engine: EngineState<'_>, text: String, think_harder: Option<bool>) {
-    engine.ask(text, think_harder.unwrap_or(false));
-}
-
-#[tauri::command]
-fn quick_action(engine: EngineState<'_>, action: prompts::Action) {
-    engine.quick_action(action);
-}
-
-#[tauri::command]
-fn answer_turn(engine: EngineState<'_>, turn_id: u64) {
-    engine.answer_turn(turn_id);
-}
-
-#[tauri::command]
-fn set_paused(engine: EngineState<'_>, paused: bool) {
-    engine.set_paused(paused);
-}
-
-#[tauri::command]
-fn clear_context(engine: EngineState<'_>) {
-    engine.clear_context();
+fn ask(engine: EngineState<'_>, text: String) {
+    engine.ask(text);
 }
 
 #[tauri::command]
@@ -388,10 +356,6 @@ pub fn run() {
             stop_session,
             answer_now,
             ask,
-            quick_action,
-            answer_turn,
-            set_paused,
-            clear_context,
             list_calls,
             read_call,
             delete_call,
