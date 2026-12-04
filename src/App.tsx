@@ -10,10 +10,12 @@ import { MIN_RESUME_WORDS, ResumeInput, wordCount } from "./components/ResumeInp
 import { Onboarding } from "./components/Onboarding";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { TranscriptView } from "./components/TranscriptView";
-import { Check, Clock, Copy, Gear, Lines, Mic, MicOff, Minus, Pin, Spark, X } from "./components/icons";
+import { Check, Clock, Copy, Gear, Lines, Mic, MicOff, Minus, Pin, Screen, Spark, X } from "./components/icons";
 import { HistorySheet } from "./components/HistorySheet";
 import { useWindowKey } from "./lib/useWindowKey";
 import { NeuralLoader } from "./components/NeuralLoader";
+import { PrivacyScreen } from "./components/PrivacyScreen";
+import { usePresentationPrivacy } from "./lib/usePresentationPrivacy";
 
 const reducer = (s: AppState, a: Parameters<typeof reduce>[1]) => reduce(s, a);
 
@@ -36,6 +38,19 @@ export default function App() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+
+  const privacy = usePresentationPrivacy(boot?.privacy, boot?.platform);
+  const redact = () => {
+    privacy.change(true);
+    setSettingsOpen(false);
+    setHistoryOpen(false);
+  };
+  useWindowKey((event) => {
+    if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.code === "KeyP") {
+      event.preventDefault();
+      if (!event.repeat) redact();
+    }
+  });
 
   const refresh = useCallback(async () => {
     try {
@@ -94,8 +109,22 @@ export default function App() {
     root.style.setProperty("--panel-alpha", String(opacity ?? 0.6));
   }, [opacity, textSize]);
 
-  if (loadError) return <div className="fatal">NarenAI couldn't start: {loadError}</div>;
+  if (loadError && !boot) return <div className="fatal">NarenAI couldn’t load its settings. Content is hidden. <button onClick={refresh}>Retry</button></div>;
   if (!boot) return <div className="boot" aria-busy />;
+
+  if (privacy.covered) return (
+    <PrivacyScreen
+      status={privacy.status}
+      platform={boot.platform}
+      busy={privacy.busy}
+      live={["connecting", "live", "reconnecting"].includes(state.session)}
+      onEnd={() => void backend.stopSession().catch(() => warn("Could not end listening."))}
+      onExit={() => privacy.change(false)}
+      onRetry={() => privacy.change(true)}
+      onVerified={() => privacy.change(true, true)}
+      onMinimize={() => void backend.minimize()}
+    />
+  );
 
   const needsSetup =
     !boot.settings.onboarded || !boot.hasDeepgramKey || !boot.hasOpenaiKey;
@@ -107,6 +136,8 @@ export default function App() {
         state={state}
         boot={boot}
         showControls={!needsSetup}
+        onRedact={redact}
+        receiverChecked={privacy.status.enabled}
         onSettings={() => setSettingsOpen(true)}
         onTogglePin={() => void saveSettings({ ...boot.settings, alwaysOnTop: !boot.settings.alwaysOnTop })}
       />
@@ -123,6 +154,8 @@ export default function App() {
       {settingsOpen && (
         <SettingsSheet
           boot={boot}
+          onRedact={redact}
+          presentationEnabled={privacy.status.enabled}
           onChange={(s) => void saveSettings(s)}
           onKeysChanged={refresh}
           onClose={() => setSettingsOpen(false)}
@@ -139,12 +172,16 @@ function TopBar({
   showControls,
   onSettings,
   onTogglePin,
+  onRedact,
+  receiverChecked,
 }: {
   state: AppState;
   boot: Bootstrap;
   showControls: boolean;
   onSettings: () => void;
   onTogglePin: () => void;
+  onRedact: () => void;
+  receiverChecked: boolean;
 }) {
   const live = state.session === "live" || state.session === "reconnecting" || state.session === "connecting";
   const elapsed = useElapsed(state.startedAt, live ? null : state.endedAt);
@@ -183,6 +220,14 @@ function TopBar({
         </button>
       )}
       <span className="spacer" data-tauri-drag-region />
+      <button
+        className={receiverChecked ? "icon active" : "icon"}
+        aria-label="Redact content"
+        title={receiverChecked ? "Receiver checked this share. Redact now." : "Redact content (⌘/Ctrl+Shift+P while focused)"}
+        onClick={onRedact}
+      >
+        <Screen />
+      </button>
       {showControls && !live && (
         <>
           <button

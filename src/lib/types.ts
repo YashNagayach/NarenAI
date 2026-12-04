@@ -51,6 +51,7 @@ export interface Shortcuts {
 }
 
 export interface Bootstrap {
+  privacy: import("./presentation").PrivacyStatus;
   settings: Settings;
   hasAnthropicKey: boolean;
   hasOpenaiKey: boolean;

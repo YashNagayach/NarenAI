@@ -17,8 +17,8 @@ Despite its title, this page is about one thing: making sure the interviewer can
 | Listens from your side (system sound + mic) | **Had** | WASAPI loopback on Windows, a Core Audio tap on macOS. |
 | No virtual microphone or audio driver | **Had** | Uses the OS's own capture APIs; nothing is installed. |
 | Audio captured on your device | **Had**, and **Better** | Also: long silences are never sent, and Deepgram's training opt-out is on by default. |
-| Window left out of screen capture ("Private" switch, on by default) | **Declined** | Hides the assistant from the people on the call. |
-| No Dock, taskbar, Alt+Tab or Mission Control icon | **Declined** | Same reason. |
+| Window left out of screen capture ("Private" switch, on by default) | **Presentation Privacy** | Opt-in redaction on all platforms, plus Windows capture exclusion where supported. [Compatibility](PRESENTATION_PRIVACY.md) |
+| No Dock, taskbar, Alt+Tab or Mission Control icon | **Declined** | NarenAI keeps its normal system identity. |
 | Unreadable name and no logo in Activity Monitor / Task Manager | **Declined** | Disguising a process is what malware does; it also triggers antivirus and notarization problems. |
 | Clicks and shortcuts don't move focus off the interview tab (beats tab-switch detection) | **Declined** | Built to get around coding-platform integrity checks. |
 | Cursor stays an arrow so a shared screen doesn't give it away | **Declined** | Same purpose. |

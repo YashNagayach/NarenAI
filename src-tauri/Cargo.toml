@@ -1,6 +1,6 @@
 [package]
 name = "narenai"
-version = "0.5.1"
+version = "0.6.0"
 description = "NarenAI - a fast, simple real-time meeting copilot"
 edition = "2021"
 rust-version = "1.85"
@@ -36,6 +36,9 @@ pdf-extract = "0.12"
 zip = { version = "7", default-features = false, features = ["deflate"] }
 tauri-plugin-window-state = "2.4"
 
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "test-util"] }

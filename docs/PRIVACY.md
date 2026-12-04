@@ -1,6 +1,6 @@
 # NarenAI privacy
 
-What NarenAI does with your calls, in plain words. Every promise below describes what the code does today (v0.5.1), and points to where.
+What NarenAI does with your calls, in plain words. Every promise below describes what the code does today (v0.6.0), and points to where.
 
 ## The short version
 
@@ -39,11 +39,11 @@ NarenAI has no analytics, telemetry or crash reporting. It never contacts any ho
 
 **Past calls** (on the home and call-ended screens): open any call to read, copy or download its review and transcript, or delete it.
 
-## What NarenAI deliberately doesn't do
+## Presentation Privacy
 
-NarenAI is visible on purpose. It does **not** hide from screen sharing, the Dock, the taskbar or Task Manager. It does not disguise its process name, keep the cursor from changing, or avoid focus changes so that interview platforms can't tell it's in use. It does not read other apps, documents or the screen. Those features exist to stop the other people on the call from knowing an assistant is in use, which isn't privacy for you. They create legal and platform risk for users, and NarenAI doesn't need them to be useful.
+Select **Redact** before sharing. This replaces all meeting content, including open Settings and Past calls, with a safe screen. Listening continues until you end the call. **Verify shared view** displays a harmless marker for a consenting participant to check. **Minimize** takes the redacted panel off your desktop.
 
-If you're transcribing a call, tell the other people on it, and check the rules of the company or platform you're interviewing with.
+On Windows the app requests capture exclusion and reads back the native window setting. On macOS it uses local redaction. Get consent before transcribing and follow the meeting organizer’s rules. [Compatibility and verification](PRESENTATION_PRIVACY.md)
 
 ## Where this is implemented
 

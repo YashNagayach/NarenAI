@@ -89,10 +89,9 @@ NarenAI applies the specific lessons from the public Cluely audit (see [`docs/CO
 - **Prompt-injection guard:** the system prompt treats the transcript as data, and the model is told never to output links.
 - **Strict CSP** and a frozen prototype. Keys stay in the keychain and in Rust.
 
-### Deliberately not included
-NarenAI is a visible assistant. It does **not** hide itself from screen sharing, the Dock/taskbar or Activity Monitor, and it doesn't try to evade proctoring or interview-integrity checks. Those features are what several competitors sell. They create legal and platform risk (fraud, terms violations, notarization and anti-virus problems) and they aren't needed for meetings, sales or support. The idle screen reminds users to tell others when they're transcribing.
+### Presentation Privacy
 
----
+Click **Redact** before starting a share, or press **⌘⇧P / Ctrl+Shift+P** with NarenAI focused. The control is also in Settings. On macOS, the app replaces sensitive views with a redacted panel that you can minimize. On Windows, supported capture methods may omit the panel after a receiver checks the share. Listening and note generation continue. [Verification and compatibility checklist](docs/PRESENTATION_PRIVACY.md)
 
 ## Development
 

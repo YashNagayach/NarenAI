@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { backend, errorText } from "../lib/api";
 import { useWindowKey } from "../lib/useWindowKey";
 import type { Bootstrap, Settings, TextSize } from "../lib/types";
+import { compatibility } from "./PrivacyScreen";
 import { KeyField } from "./KeyField";
 import { ResumeInput } from "./ResumeInput";
 import { Trash, X } from "./icons";
@@ -22,11 +23,15 @@ export function SettingsSheet({
   boot,
   onChange,
   onKeysChanged,
+  onRedact,
+  presentationEnabled,
   onClose,
   onWarning,
 }: {
   boot: Bootstrap;
   onChange: (s: Settings) => void;
+  onRedact: () => void;
+  presentationEnabled: boolean;
   onKeysChanged: () => Promise<void>;
   onClose: () => void;
   onWarning: (m: string) => void;
@@ -81,6 +86,15 @@ export function SettingsSheet({
         </header>
 
         <div className="sheet-body">
+          <section>
+            <h3>Presentation Privacy</h3>
+            <p className="field-hint">{compatibility(boot.platform)}</p>
+            <p>{presentationEnabled ? "Receiver checked this share." : "Off · content is visible."}</p>
+            <button className="ghost small" onClick={onRedact}>
+              {presentationEnabled ? "Redact now" : "Enable and redact"}
+            </button>
+          </section>
+
           <section>
             <h3>Your resume</h3>
             <p className="field-hint flush">Adding a different resume starts fresh: your intro is rewritten from the new one.</p>

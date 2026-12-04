@@ -6,6 +6,7 @@ pub mod engine;
 pub mod history;
 pub mod llm;
 pub mod openai;
+pub mod privacy;
 pub mod prompts;
 pub mod report;
 pub mod resume;
@@ -38,6 +39,7 @@ struct ModelOption {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Bootstrap {
+    privacy: privacy::Status,
     settings: Settings,
     has_anthropic_key: bool,
     has_openai_key: bool,
@@ -70,9 +72,10 @@ const fn shortcut_labels() -> Shortcuts {
 }
 
 #[tauri::command]
-fn bootstrap(engine: EngineState<'_>) -> Bootstrap {
+async fn bootstrap(engine: EngineState<'_>, privacy: State<'_, privacy::Privacy>) -> Result<Bootstrap, String> {
     let settings = engine.settings();
-    Bootstrap {
+    Ok(Bootstrap {
+        privacy: privacy.status(),
         intro_fresh: settings.fresh_intro().is_some(),
         settings,
         has_anthropic_key: engine.secrets.has(Provider::Anthropic),
@@ -91,7 +94,20 @@ fn bootstrap(engine: EngineState<'_>) -> Bootstrap {
             .collect(),
         shortcuts: shortcut_labels(),
         keep_days_choices: settings::KEEP_DAYS_CHOICES,
-    }
+    })
+}
+
+#[tauri::command]
+async fn set_presentation_privacy(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    enabled: bool,
+) -> Result<privacy::Status, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<privacy::Privacy>().configure(&window, enabled)
+    })
+    .await
+    .map_err(|error| format!("Could not update presentation privacy ({error})."))
 }
 
 #[tauri::command]
@@ -245,7 +261,7 @@ fn panel_size(physical_w: f64, physical_h: f64, scale: f64) -> (f64, f64) {
 
 fn create_main_window(app: &AppHandle, on_top: bool) -> tauri::Result<()> {
     let (w, h) = default_panel_size(app);
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("NarenAI")
         .inner_size(w, h)
         .min_inner_size(320.0, 380.0)
@@ -260,6 +276,7 @@ fn create_main_window(app: &AppHandle, on_top: bool) -> tauri::Result<()> {
         .on_navigation(is_app_url)
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .build()?;
+    app.state::<privacy::Privacy>().attach(&window);
     Ok(())
 }
 
@@ -331,6 +348,7 @@ pub fn run() {
             let emit: Emit = Arc::new(move |ev| {
                 let _ = handle.emit("narenai", ev);
             });
+            app.manage(privacy::Privacy::load(&config_dir));
             let engine = Engine::new(emit, config_dir, data_dir);
             let on_top = engine.settings().always_on_top;
             app.manage(engine);
@@ -350,6 +368,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             bootstrap,
+            set_presentation_privacy,
             save_settings,
             save_key,
             start_session,

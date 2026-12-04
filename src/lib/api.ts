@@ -6,6 +6,7 @@ import { createMockBackend } from "./mock";
 import type { Bootstrap, PastCall, Provider, Settings, UiEvent } from "./types";
 
 export interface Backend {
+  setPresentationPrivacy(enabled: boolean): Promise<Bootstrap["privacy"]>;
   bootstrap(): Promise<Bootstrap>;
   saveSettings(settings: Settings): Promise<Settings>;
   /** Validates and stores the key. Resolves to an optional warning. */
@@ -39,6 +40,7 @@ export interface Backend {
 
 function tauriBackend(): Backend {
   return {
+    setPresentationPrivacy: (enabled) => invoke("set_presentation_privacy", { enabled }),
     bootstrap: () => invoke<Bootstrap>("bootstrap"),
     saveSettings: (settings) => invoke<Settings>("save_settings", { settings }),
     saveKey: (provider, key) => invoke<string | null>("save_key", { provider, key }),
