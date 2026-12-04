@@ -15,6 +15,8 @@ export interface Backend {
   answerNow(): Promise<void>;
   ask(text: string): Promise<void>;
   cancelAnswer(): Promise<void>;
+  /** Automatic (true) or manual (false) answering. */
+  setAutoAnswer(on: boolean): Promise<Settings>;
   setMuted(muted: boolean): Promise<void>;
   generateNotes(): Promise<void>;
   setAlwaysOnTop(on: boolean): Promise<void>;
@@ -40,6 +42,7 @@ function tauriBackend(): Backend {
     answerNow: () => invoke("answer_now"),
     ask: (text) => invoke("ask", { text }),
     cancelAnswer: () => invoke("cancel_answer"),
+    setAutoAnswer: (on) => invoke<Settings>("set_auto_answer", { on }),
     setMuted: (muted) => invoke("set_muted", { muted }),
     generateNotes: () => invoke("generate_notes"),
     setAlwaysOnTop: (on) => getCurrentWindow().setAlwaysOnTop(on),

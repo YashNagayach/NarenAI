@@ -140,6 +140,7 @@ export function reduce(state: AppState, ev: Action, now: number = Date.now()): A
     case "notesError":
       return { ...state, notes: { ...state.notes, status: "error", error: ev.message } };
     case "levels":
-      return state; // handled outside the reducer to avoid re-rendering the app
+    case "autoAnswer":
+      return state; // handled outside the reducer
   }
 }

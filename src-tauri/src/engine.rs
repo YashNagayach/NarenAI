@@ -37,6 +37,8 @@ const NOTES_CONTEXT_CHARS: usize = 400_000;
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum UiEvent {
     Status { state: &'static str, message: Option<String> },
+    /// Auto/manual answering was switched (from the UI or the shortcut).
+    AutoAnswer { on: bool },
     Notice { level: &'static str, message: String },
     Levels { them: f32, you: f32 },
     Turn { turn: Turn },
@@ -108,6 +110,8 @@ struct State {
     next_id: u64,
     group: Option<Group>,
     next_group: u64,
+    /// Highest transcript turn already covered by an answer.
+    answered_through: u64,
     last_llm: Instant,
     session_started: Option<chrono::DateTime<chrono::Local>>,
     last_notes: String,
@@ -146,6 +150,7 @@ impl Engine {
                 next_id: 0,
                 group: None,
                 next_group: 0,
+                answered_through: 0,
                 last_llm: Instant::now(),
                 session_started: None,
                 last_notes: String::new(),
@@ -205,6 +210,7 @@ impl Engine {
             }
             st.transcript = Arc::new(Mutex::new(Transcript::new()));
             st.group = None;
+            st.answered_through = 0;
             st.last_notes.clear();
             st.session_started = Some(chrono::Local::now());
             st.settings.clone()
@@ -444,6 +450,12 @@ impl Engine {
             }
         };
         if let Some(replaces) = decision {
+            {
+                let mut st = self.state.lock();
+                if let Some(max) = st.group.as_ref().and_then(|g| g.turns.iter().max().copied()) {
+                    st.answered_through = st.answered_through.max(max);
+                }
+            }
             let id = self.answer_question(AnswerKind::Auto, text.to_string(), replaces);
             self.remember_answer(group_id, id);
         }
@@ -533,23 +545,60 @@ impl Engine {
         });
     }
 
-    /// "Answer now": reply to the latest question from the other side.
+    /// Everything the other side said since you last spoke and since the last
+    /// answer, however long they paused in between: the question to answer
+    /// when you press Answer now. Returns the text and the last turn it covers.
+    fn unanswered_question(&self) -> Option<(String, u64)> {
+        let st = self.state.lock();
+        let t = st.transcript.lock();
+        let mut parts: Vec<(u64, String)> = Vec::new();
+        for turn in t.turns().iter().rev() {
+            if turn.id <= st.answered_through {
+                break;
+            }
+            match turn.speaker {
+                // A real reply from you ends the question; a stray word doesn't.
+                Speaker::You if word_count(&turn.full_text()) >= 3 => break,
+                Speaker::You => continue,
+                Speaker::Them => {
+                    let text = turn.full_text();
+                    if !text.is_empty() {
+                        parts.push((turn.id, text));
+                    }
+                }
+            }
+        }
+        let last = parts.first()?.0;
+        parts.reverse();
+        Some((parts.into_iter().map(|(_, t)| t).collect::<Vec<_>>().join(" "), last))
+    }
+
+    /// "Answer now": answer everything they've asked since you last spoke.
+    /// Pressed again with nothing new, it re-answers the latest question.
     pub fn answer_now(self: &Arc<Self>) {
-        let question = {
-            let st = self.state.lock();
-            let t = st.transcript.lock();
-            let group_text = st.group.as_ref().map(|g| {
-                g.turns
-                    .iter()
-                    .filter_map(|id| t.turns().iter().find(|x| x.id == *id))
-                    .map(|x| x.full_text())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            });
-            group_text
-                .filter(|q| !q.trim().is_empty())
-                .or_else(|| t.last_from(Speaker::Them).map(|turn| turn.full_text()))
-                .or_else(|| (!t.is_empty()).then(|| "What should I say next?".to_string()))
+        let fresh = self.unanswered_question();
+        let question = match fresh {
+            Some((q, last)) => {
+                let mut st = self.state.lock();
+                st.answered_through = st.answered_through.max(last);
+                Some(q)
+            }
+            None => {
+                let st = self.state.lock();
+                let t = st.transcript.lock();
+                let group_text = st.group.as_ref().map(|g| {
+                    g.turns
+                        .iter()
+                        .filter_map(|id| t.turns().iter().find(|x| x.id == *id))
+                        .map(|x| x.full_text())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                });
+                group_text
+                    .filter(|q| !q.trim().is_empty())
+                    .or_else(|| t.last_from(Speaker::Them).map(|turn| turn.full_text()))
+                    .or_else(|| (!t.is_empty()).then(|| "What should I say next?".to_string()))
+            }
         };
         match question {
             Some(q) => {
@@ -560,6 +609,25 @@ impl Engine {
                 message: "Nothing to answer yet. NarenAI answers what the other side just said.".into(),
             }),
         }
+    }
+
+    /// Switch between automatic and manual answering, and tell the UI.
+    pub fn set_auto_answer(&self, on: bool) -> Settings {
+        let settings = {
+            let mut st = self.state.lock();
+            st.settings.auto_answer = on;
+            st.settings.clone()
+        };
+        if let Err(e) = settings::save(&self.config_dir, &settings) {
+            log::warn!("couldn't save settings: {e}");
+        }
+        self.send(UiEvent::AutoAnswer { on });
+        settings
+    }
+
+    pub fn toggle_auto_answer(&self) {
+        let on = !self.state.lock().settings.auto_answer;
+        self.set_auto_answer(on);
     }
 
     pub fn ask(self: &Arc<Self>, text: String) {
@@ -942,6 +1010,42 @@ mod tests {
         let (e, _events) = engine();
         e.on_stt(transcript_ev(1, "What is your timeline for launch?", true, true));
         assert!(e.state.lock().group.is_none());
+    }
+
+    #[test]
+    fn manual_mode_collects_a_question_asked_with_long_pauses() {
+        let (e, events) = engine();
+        e.set_auto_answer(false);
+        // Three separate pauses: each part closes its own turn.
+        e.on_stt(transcript_ev(0, "Tell me about", true, true));
+        e.on_stt(transcript_ev(0, "the caching layer in your payments app", true, true));
+        e.on_stt(transcript_ev(0, "and how you invalidated it.", true, true));
+        assert!(starts(&events.lock()).is_empty(), "manual mode never answers by itself");
+        let (q, _) = e.unanswered_question().unwrap();
+        assert_eq!(q, "Tell me about the caching layer in your payments app and how you invalidated it.");
+        assert!(events.lock().iter().any(|ev| matches!(ev, UiEvent::AutoAnswer { on: false })));
+    }
+
+    #[test]
+    fn answer_now_starts_after_your_reply_and_after_the_last_answer() {
+        let (e, _events) = engine();
+        e.set_auto_answer(false);
+        e.on_stt(transcript_ev(0, "What is a coroutine?", true, true));
+        e.on_stt(transcript_ev(1, "So basically it's a lightweight thread", true, true));
+        e.on_stt(transcript_ev(0, "How does cancellation work?", true, true));
+        assert_eq!(e.unanswered_question().unwrap().0, "How does cancellation work?");
+        e.answer_now(); // no key in tests: it still marks the question as handled
+        assert!(e.unanswered_question().is_none(), "nothing new to answer");
+    }
+
+    #[test]
+    fn toggling_auto_answer_flips_the_setting() {
+        let (e, _events) = engine();
+        assert!(e.settings().auto_answer);
+        e.toggle_auto_answer();
+        assert!(!e.settings().auto_answer);
+        e.toggle_auto_answer();
+        assert!(e.settings().auto_answer);
     }
 
     #[test]

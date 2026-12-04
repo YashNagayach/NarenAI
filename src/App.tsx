@@ -10,7 +10,7 @@ import { MIN_RESUME_WORDS, ResumeInput, wordCount } from "./components/ResumeInp
 import { Onboarding } from "./components/Onboarding";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { TranscriptView } from "./components/TranscriptView";
-import { Check, Copy, Gear, Lines, Mic, MicOff, Minus, Pin, X } from "./components/icons";
+import { Check, Copy, Gear, Lines, Mic, MicOff, Minus, Pin, Spark, X } from "./components/icons";
 import { NeuralLoader } from "./components/NeuralLoader";
 
 const reducer = (s: AppState, a: Parameters<typeof reduce>[1]) => reduce(s, a);
@@ -51,6 +51,8 @@ export default function App() {
     void backend
       .onEvent((ev) => {
         if (ev.type === "levels") publishLevels(ev.them, ev.you);
+        else if (ev.type === "autoAnswer")
+          setBoot((b) => (b ? { ...b, settings: { ...b.settings, autoAnswer: ev.on } } : b));
         else dispatch(ev);
       })
       .then((u) => {
@@ -161,6 +163,20 @@ function TopBar({
           <i />
           {label}
         </span>
+      )}
+      {showControls && (
+        <button
+          className={`mode-chip ${boot.settings.autoAnswer ? "auto" : "manual"}`}
+          onClick={() => void backend.setAutoAnswer(!boot.settings.autoAnswer)}
+          aria-pressed={boot.settings.autoAnswer}
+          title={
+            boot.settings.autoAnswer
+              ? `Auto: answers appear when a question ends. Click for manual (${boot.shortcuts.mode})`
+              : `Manual: press Answer now when they've finished. Click for auto (${boot.shortcuts.mode})`
+          }
+        >
+          {boot.settings.autoAnswer ? "Auto" : "Manual"}
+        </button>
       )}
       <span className="spacer" data-tauri-drag-region />
       {showControls && !live && (
@@ -311,6 +327,10 @@ function IdleView({
         <dd>
           <kbd>{boot.shortcuts.toggle}</kbd>
         </dd>
+        <dt>Auto / manual answers</dt>
+        <dd>
+          <kbd>{boot.shortcuts.mode}</kbd>
+        </dd>
       </dl>
       <p className="fineprint center">
         NarenAI never joins the call, but it's a normal window: it shows up if you share your whole screen.
@@ -355,10 +375,30 @@ function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; war
       )}
 
       <footer className="dock">
-        <button className="primary" onClick={() => void call(backend.answerNow())} title={`Answer the last question (${boot.shortcuts.answer})`}>
-          Answer now
-        </button>
-        <span className="spacer" />
+        {boot.settings.autoAnswer ? (
+          <span className="spacer" />
+        ) : (
+          <>
+            <button
+              className="primary"
+              onClick={() => void call(backend.answerNow())}
+              title={`Answer everything they asked since you last spoke (${boot.shortcuts.answer})`}
+            >
+              Answer now
+            </button>
+            <span className="spacer" />
+          </>
+        )}
+        {boot.settings.autoAnswer && (
+          <button
+            className="icon"
+            onClick={() => void call(backend.answerNow())}
+            title={`Answer now (${boot.shortcuts.answer})`}
+            aria-label="Answer now"
+          >
+            <Spark />
+          </button>
+        )}
         <button
           className={`icon ${showTranscript ? "active" : ""}`}
           onClick={() => setShowTranscript(!showTranscript)}

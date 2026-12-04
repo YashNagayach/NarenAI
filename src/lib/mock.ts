@@ -163,7 +163,7 @@ export function createMockBackend(): Backend {
       { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — balanced", provider: "anthropic" },
       { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — fastest, lowest cost", provider: "anthropic" },
     ],
-    shortcuts: { answer: "⌘⇧↩", toggle: "⌘⇧Space" },
+    shortcuts: { answer: "⌘⇧↩", toggle: "⌘⇧Space", mode: "⌘⇧." },
   };
 
   return {
@@ -194,6 +194,11 @@ export function createMockBackend(): Backend {
     answerNow: async () => answer("manual", SCRIPT[2]!.text),
     ask: async (text) => answer("ask", text),
     cancelAnswer: async () => emit({ type: "answerCancelled", id: answerId }),
+    setAutoAnswer: async (on) => {
+      settings = { ...settings, autoAnswer: on };
+      emit({ type: "autoAnswer", on });
+      return settings;
+    },
     setMuted: async () => {},
     generateNotes: async () => {
       emit({ type: "notesStart" });

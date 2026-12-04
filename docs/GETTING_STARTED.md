@@ -78,6 +78,7 @@ If there's no release yet, open the **Actions** tab. If no **Release** run is li
    - When the video asks a question, a **Suggested reply** card that streams in, with "First words in X s" underneath.
 5. Try the other features:
    - **Answer now:** ⌘⇧↩ on Mac, Ctrl+Shift+Enter on Windows.
+   - **Auto / Manual:** click the **Auto** button at the top (or press ⌘⇧. on Mac, Ctrl+Shift+. on Windows) to switch to **Manual**. In Manual, NarenAI waits: nothing is answered until you press **Answer now**, and it then answers everything they asked since you last spoke, even if they paused a lot. Handy for interviewers who think out loud. Press it again to go back to Auto.
    - Tap the **lines icon** next to the mic to show the full transcript.
 6. Press **End**, then **Generate Summary/Feedback**. You get a personal review: a summary, every question you were asked, what you did well and where you can improve. Click **Download now** to get it as a Word file in Downloads; drag that into Google Drive to open it in Google Docs.
 
@@ -92,6 +93,7 @@ Setup and keys worked:            yes / no (error message: …)
 Suggested reply appeared by itself: yes / no
 "First words in … s" numbers:     …, …, …
 Answer now shortcut worked:       yes / no
+Auto/Manual switch worked:        yes / no
 Notes after End worked:           yes / no
 Anything confusing or slow:       …
 ```

@@ -55,13 +55,15 @@ struct Bootstrap {
 struct Shortcuts {
     answer: &'static str,
     toggle: &'static str,
+    /// Switch between automatic and manual answering.
+    mode: &'static str,
 }
 
 const fn shortcut_labels() -> Shortcuts {
     if cfg!(target_os = "macos") {
-        Shortcuts { answer: "⌘⇧↩", toggle: "⌘⇧Space" }
+        Shortcuts { answer: "⌘⇧↩", toggle: "⌘⇧Space", mode: "⌘⇧." }
     } else {
-        Shortcuts { answer: "Ctrl+Shift+Enter", toggle: "Ctrl+Shift+Space" }
+        Shortcuts { answer: "Ctrl+Shift+Enter", toggle: "Ctrl+Shift+Space", mode: "Ctrl+Shift+." }
     }
 }
 
@@ -165,6 +167,11 @@ fn ask(engine: EngineState<'_>, text: String) {
 }
 
 #[tauri::command]
+fn set_auto_answer(engine: EngineState<'_>, on: bool) -> Settings {
+    engine.set_auto_answer(on)
+}
+
+#[tauri::command]
 fn cancel_answer(engine: EngineState<'_>) {
     engine.cancel_answer();
 }
@@ -244,6 +251,9 @@ fn primary_mod() -> Modifiers {
 fn shortcut_answer() -> Shortcut {
     Shortcut::new(Some(primary_mod() | Modifiers::SHIFT), Code::Enter)
 }
+fn shortcut_mode() -> Shortcut {
+    Shortcut::new(Some(primary_mod() | Modifiers::SHIFT), Code::Period)
+}
 fn shortcut_toggle() -> Shortcut {
     Shortcut::new(Some(primary_mod() | Modifiers::SHIFT), Code::Space)
 }
@@ -252,6 +262,8 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut) {
     let engine = app.state::<Arc<Engine>>().inner().clone();
     if *shortcut == shortcut_answer() {
         engine.answer_now();
+    } else if *shortcut == shortcut_mode() {
+        engine.toggle_auto_answer();
     } else if *shortcut == shortcut_toggle() {
         if let Some(w) = app.get_webview_window("main") {
             if w.is_visible().unwrap_or(true) && w.is_focused().unwrap_or(false) {
@@ -305,6 +317,7 @@ pub fn run() {
             for (sc, name) in [
                 (shortcut_answer(), "answer"),
                 (shortcut_toggle(), "show/hide"),
+                (shortcut_mode(), "auto/manual"),
             ] {
                 if let Err(e) = gs.register(sc) {
                     log::warn!("couldn't register {name} shortcut: {e}");
@@ -321,6 +334,7 @@ pub fn run() {
             answer_now,
             ask,
             cancel_answer,
+            set_auto_answer,
             set_muted,
             generate_notes,
             import_resume,

@@ -30,6 +30,10 @@ export function SettingsSheet({
   onWarning: (m: string) => void;
 }) {
   const [s, setS] = useState(boot.settings);
+  // Auto/manual can also change from the top bar or the shortcut.
+  useEffect(() => {
+    setS((cur) => (cur.autoAnswer === boot.settings.autoAnswer ? cur : { ...cur, autoAnswer: boot.settings.autoAnswer }));
+  }, [boot.settings.autoAnswer]);
   const timer = useRef<number | undefined>(undefined);
   const closeRef = useRef<HTMLButtonElement>(null);
   const keySaved = async (w: string | null) => {
@@ -79,7 +83,7 @@ export function SettingsSheet({
             <h3>Answers</h3>
             <Toggle
               label="Answer automatically"
-              hint="When the other side finishes a question. Off: press Answer now."
+              hint={`When the other side finishes a question. Off (manual): press Answer now once they've finished, even after long pauses. You can also switch with the Auto/Manual button at the top or ${boot.shortcuts.mode}.`}
               checked={s.autoAnswer}
               onChange={(autoAnswer) => update({ autoAnswer }, true)}
             />
@@ -148,6 +152,10 @@ export function SettingsSheet({
               <dt>Show / hide NarenAI</dt>
               <dd>
                 <kbd>{boot.shortcuts.toggle}</kbd>
+              </dd>
+              <dt>Auto / manual answers</dt>
+              <dd>
+                <kbd>{boot.shortcuts.mode}</kbd>
               </dd>
             </dl>
           </section>

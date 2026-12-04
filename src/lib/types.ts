@@ -29,6 +29,8 @@ export interface ModelOption {
 export interface Shortcuts {
   answer: string;
   toggle: string;
+  /** Switch automatic / manual answering. */
+  mode: string;
 }
 
 export interface Bootstrap {
@@ -55,6 +57,7 @@ export interface Turn {
 
 export type UiEvent =
   | { type: "status"; state: SessionState; message: string | null }
+  | { type: "autoAnswer"; on: boolean }
   | { type: "notice"; level: "warn" | "info"; message: string }
   | { type: "levels"; them: number; you: number }
   | { type: "turn"; turn: Turn }

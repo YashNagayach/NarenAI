@@ -31,9 +31,10 @@ NarenAI listens to both sides of a call, transcribes them live, and shows a natu
 |---|---|---|
 | Answer the last question now | ⌘⇧↩ | Ctrl+Shift+Enter |
 | Show / hide NarenAI | ⌘⇧Space | Ctrl+Shift+Space |
+| Switch Auto / Manual answers | ⌘⇧. | Ctrl+Shift+. |
 | Stop a streaming answer | Esc | Esc |
 
-During a call the panel shows only the current answer, the last thing they said and three buttons: **Answer now**, the transcript toggle and mic pause. Press **End** to finish, then **Generate Summary/Feedback** for a personal review (by your first name): summary, every question asked, what you did well and where you can improve. **Download now** writes it as a Word file to Downloads (Google Docs opens it directly); **Copy** copies it.
+During a call the panel shows only the current answer, the last thing they said, the transcript toggle and mic pause. The **Auto / Manual** button at the top switches answering mode in one click. In **Manual** a big **Answer now** button appears; nothing is answered until you press it, and it then answers everything they asked since you last spoke, so long pauses mid-question don't trigger an early answer. Press **End** to finish, then **Generate Summary/Feedback** for a personal review (by your first name): summary, every question asked, what you did well and where you can improve. **Download now** writes it as a Word file to Downloads (Google Docs opens it directly); **Copy** copies it.
 
 **Permissions on macOS:** the first time you start, macOS asks for *Microphone* and *System Audio Recording* access. Capturing the other side needs macOS 14.6 or later; on older versions NarenAI hears only your microphone and tells you so.
 
@@ -45,7 +46,7 @@ During a call the panel shows only the current answer, the last thing they said 
 
 ```
 ┌──────────────────────── Tauri 2 window (React, strict CSP) ────────────────────────┐
-│ Onboarding · Live view · Feedback · Settings ← typed events ("narenai") / 13 cmds  │
+│ Onboarding · Live view · Feedback · Settings ← typed events ("narenai") / 14 cmds  │
 └────────────────────────────────────────────┬───────────────────────────────────────┘
                                              │  no audio, no keys, no network here
 ┌────────────────────────────── Rust core (src-tauri/src) ───────────────────────────┐
@@ -79,7 +80,7 @@ Time-to-answer in this category is dominated by end-of-speech detection and the 
 ### Security
 NarenAI applies the specific lessons from the public Cluely audit (see [`docs/COMPETITOR_ANALYSIS.md`](docs/COMPETITOR_ANALYSIS.md)):
 - **Navigation lock:** the webview may only load NarenAI's own pages (`on_navigation`); new windows are denied.
-- **No generic IPC bridge:** 11 explicit commands. The webview's capabilities are just events, two window controls and two allow-listed console URLs.
+- **No generic IPC bridge:** 14 explicit commands. The webview's capabilities are just events, two window controls and two allow-listed console URLs.
 - **Model output can't navigate:** Markdown is rendered to React elements by a small parser that turns links into plain text.
 - **Prompt-injection guard:** the system prompt treats the transcript as data, and the model is told never to output links.
 - **Strict CSP** and a frozen prototype. Keys stay in the keychain and in Rust.
@@ -104,7 +105,7 @@ Tests:
 
 ```bash
 npm run typecheck && npm test                          # frontend: store, markdown, streaming pace (22 tests)
-cd src-tauri && cargo test                             # Rust: 67 unit + 8 integration tests
+cd src-tauri && cargo test                             # Rust: 70 unit + 8 integration tests
 cargo clippy --all-targets -- -D warnings
 ```
 
