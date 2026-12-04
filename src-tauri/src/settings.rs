@@ -81,7 +81,7 @@ impl Default for Settings {
             model: crate::llm::DEFAULT_MODEL.into(),
             turbo: false,
             always_on_top: true,
-            overlay_opacity: 0.82,
+            overlay_opacity: 0.6,
             text_size: TextSize::Medium,
             theme: Theme::Dark,
             onboarded: false,
@@ -137,7 +137,7 @@ impl Settings {
             self.answer_style = DEFAULT_STYLE.into();
         }
         if !self.overlay_opacity.is_finite() {
-            self.overlay_opacity = 0.82;
+            self.overlay_opacity = 0.6;
         }
         self.overlay_opacity = self.overlay_opacity.clamp(0.3, 1.0);
         truncate(&mut self.resume, 60_000);

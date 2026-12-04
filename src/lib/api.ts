@@ -13,8 +13,7 @@ export interface Backend {
   startSession(): Promise<void>;
   stopSession(): Promise<void>;
   answerNow(): Promise<void>;
-  explainScreen(): Promise<void>;
-  ask(text: string, withScreen: boolean): Promise<void>;
+  ask(text: string): Promise<void>;
   cancelAnswer(): Promise<void>;
   setMuted(muted: boolean): Promise<void>;
   generateNotes(): Promise<void>;
@@ -37,8 +36,7 @@ function tauriBackend(): Backend {
     startSession: () => invoke("start_session"),
     stopSession: () => invoke("stop_session"),
     answerNow: () => invoke("answer_now"),
-    explainScreen: () => invoke("explain_screen"),
-    ask: (text, withScreen) => invoke("ask", { text, withScreen }),
+    ask: (text) => invoke("ask", { text }),
     cancelAnswer: () => invoke("cancel_answer"),
     setMuted: (muted) => invoke("set_muted", { muted }),
     generateNotes: () => invoke("generate_notes"),

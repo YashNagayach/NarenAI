@@ -233,10 +233,6 @@ export function SettingsSheet({
               <dd>
                 <kbd>{boot.shortcuts.answer}</kbd>
               </dd>
-              <dt>Ask about screen</dt>
-              <dd>
-                <kbd>{boot.shortcuts.screen}</kbd>
-              </dd>
               <dt>Show / hide NarenAI</dt>
               <dd>
                 <kbd>{boot.shortcuts.toggle}</kbd>
@@ -253,8 +249,7 @@ export function SettingsSheet({
           </section>
 
           <p className="fineprint">
-            During a call, audio streams to Deepgram for transcription and text goes to {providerName(ai)} for answers. Screenshots
-            are only taken when you ask. Your resume is read on this computer; only its text is sent with each request.
+            During a call, audio streams to Deepgram for transcription and text goes to {providerName(ai)} for answers. Your resume is read on this computer; only its text is sent with each request.
             Transcripts and notes are saved on this computer. NarenAI {boot.version}
           </p>
         </div>

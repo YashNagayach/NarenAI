@@ -3,7 +3,7 @@
 export type Provider = "anthropic" | "deepgram" | "openai";
 export type AiProvider = "openai" | "anthropic";
 export type SessionState = "idle" | "connecting" | "live" | "reconnecting" | "error";
-export type AnswerKind = "auto" | "manual" | "ask" | "screen" | "intro";
+export type AnswerKind = "auto" | "manual" | "ask" | "intro";
 export type TextSize = "small" | "medium" | "large";
 export type Theme = "dark" | "light" | "system";
 
@@ -35,7 +35,6 @@ export interface ModelOption {
 
 export interface Shortcuts {
   answer: string;
-  screen: string;
   toggle: string;
 }
 

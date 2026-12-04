@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import { backend, errorText, publishLevels } from "./lib/api";
 import { initialState, reduce, type AppState } from "./lib/store";
 import { toPlainText } from "./lib/markdown";
 import type { Bootstrap, Settings } from "./lib/types";
 import { AnswerCard, EarlierAnswers } from "./components/AnswerCard";
 import { Markdown } from "./components/Markdown";
-import { Meter } from "./components/Meter";
 import { IntroCard } from "./components/IntroCard";
 import { MIN_RESUME_WORDS, ResumeInput, wordCount } from "./components/ResumeInput";
 import { Onboarding } from "./components/Onboarding";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { TranscriptView } from "./components/TranscriptView";
-import { Check, Copy, Gear, Mic, MicOff, Minus, Pin, Screen, Send, Spark, Stop, X } from "./components/icons";
+import { Check, Copy, Gear, Lines, Mic, MicOff, Minus, Pin, X } from "./components/icons";
+import { NeuralLoader } from "./components/NeuralLoader";
 
 const reducer = (s: AppState, a: Parameters<typeof reduce>[1]) => reduce(s, a);
 
@@ -98,7 +98,12 @@ export default function App() {
   }, [theme, opacity, textSize]);
 
   if (loadError) return <div className="fatal">NarenAI couldn't start: {loadError}</div>;
-  if (!boot) return <div className="boot" aria-busy />;
+  if (!boot)
+    return (
+      <div className="boot">
+        <NeuralLoader height={120} label="Starting" />
+      </div>
+    );
 
   const needsSetup =
     !boot.settings.onboarded || !boot.hasDeepgramKey || !(boot.hasOpenaiKey || boot.hasAnthropicKey);
@@ -171,7 +176,7 @@ function TopBar({
         </span>
       )}
       <span className="spacer" data-tauri-drag-region />
-      {showControls && (
+      {showControls && !live && (
         <>
           <button
             className={`icon ${boot.settings.alwaysOnTop ? "active" : ""}`}
@@ -322,10 +327,6 @@ function IdleView({
         <dd>
           <kbd>{boot.shortcuts.answer}</kbd>
         </dd>
-        <dt>Ask about screen</dt>
-        <dd>
-          <kbd>{boot.shortcuts.screen}</kbd>
-        </dd>
         <dt>Show / hide</dt>
         <dd>
           <kbd>{boot.shortcuts.toggle}</kbd>
@@ -340,94 +341,65 @@ function IdleView({
 
 function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; warn: (m: string) => void }) {
   const [muted, setMuted] = useState(false);
-  const [text, setText] = useState("");
-  const [withScreen, setWithScreen] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const [showTranscript, setShowTranscript] = useState(false);
   const [latest, ...earlier] = state.answers;
-
   const call = (p: Promise<void>) => p.catch((e) => warn(errorText(e)));
-  const submit = () => {
-    if (!text.trim()) return;
-    void call(backend.ask(text, withScreen));
-    setText("");
-  };
+  const lastHeard = [...state.turns].reverse().find((t) => t.speaker === "them" && (t.text || t.interim));
 
   return (
     <main className="live">
-      <div className="hearing">
-        <Meter source="them" label="Them" />
-        <Meter source="you" label="You" />
-        {state.session === "reconnecting" && <span className="hearing-note">Reconnecting, still listening…</span>}
-      </div>
-
       <section className="answers">
         {latest ? (
-          <AnswerCard answer={latest} onStop={() => void backend.cancelAnswer()} />
+          <AnswerCard key={latest.id} answer={latest} onStop={() => void backend.cancelAnswer()} />
         ) : (
-          <div className="answer placeholder">
-            <Spark />
-            <p>
-              Listening. When they finish a question, your answer appears here.
-              {!boot.settings.autoAnswer && " Automatic answers are off, so press Answer now."}
-            </p>
+          <div className="listening">
+            <NeuralLoader height={110} label={state.session === "live" ? "Listening" : "Connecting"} />
+            {!boot.settings.autoAnswer && <p className="field-hint center">Automatic answers are off. Press Answer now.</p>}
           </div>
         )}
         <EarlierAnswers answers={earlier} />
       </section>
 
-      <TranscriptView turns={state.turns} emptyHint="The conversation will appear here as people speak." />
+      {showTranscript ? (
+        <TranscriptView turns={state.turns} emptyHint="The conversation will appear here." />
+      ) : (
+        lastHeard && (
+          <p className="last-heard" title="Last thing they said">
+            {lastHeard.text}
+            {lastHeard.interim && <span className="interim"> {lastHeard.interim}</span>}
+          </p>
+        )
+      )}
 
       <footer className="dock">
-        <form
-          className="ask"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
+        <button className="primary" onClick={() => void call(backend.answerNow())} title={`Answer the last question (${boot.shortcuts.answer})`}>
+          Answer now
+        </button>
+        <span className="spacer" />
+        <button
+          className={`icon ${showTranscript ? "active" : ""}`}
+          onClick={() => setShowTranscript(!showTranscript)}
+          aria-pressed={showTranscript}
+          title={showTranscript ? "Hide transcript" : "Show transcript"}
+          aria-label="Transcript"
         >
-          <input
-            ref={input}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={withScreen ? "Ask about your screen…" : "Ask NarenAI anything…"}
-            aria-label="Ask NarenAI"
-          />
-          <button
-            type="button"
-            className={`icon ${withScreen ? "active" : ""}`}
-            onClick={() => setWithScreen(!withScreen)}
-            aria-pressed={withScreen}
-            title={withScreen ? "Your screen will be included" : "Include your screen"}
-          >
-            <Screen />
-          </button>
-          <button className="icon send" disabled={!text.trim()} aria-label="Send">
-            <Send />
-          </button>
-        </form>
-        <div className="actions">
-          <button className="primary" onClick={() => void call(backend.answerNow())} title={`Answer the last question (${boot.shortcuts.answer})`}>
-            <Spark /> Answer now
-          </button>
-          <button className="ghost" onClick={() => void call(backend.explainScreen())} title={`Ask about your screen (${boot.shortcuts.screen})`}>
-            <Screen /> <span className="opt-label">Screen</span>
-          </button>
-          <span className="spacer" />
-          <button
-            className={`icon ${muted ? "danger" : ""}`}
-            onClick={() => {
-              setMuted(!muted);
-              void call(backend.setMuted(!muted));
-            }}
-            aria-pressed={muted}
-            title={muted ? "Your mic is paused for NarenAI" : "Pause your mic for NarenAI"}
-          >
-            {muted ? <MicOff /> : <Mic />}
-          </button>
-          <button className="ghost danger-text" onClick={() => void call(backend.stopSession())} title="End and keep the transcript">
-            <Stop /> End
-          </button>
-        </div>
+          <Lines />
+        </button>
+        <button
+          className={`icon ${muted ? "danger" : ""}`}
+          onClick={() => {
+            setMuted(!muted);
+            void call(backend.setMuted(!muted));
+          }}
+          aria-pressed={muted}
+          title={muted ? "Your mic is paused for NarenAI" : "Pause your mic for NarenAI"}
+          aria-label="Microphone"
+        >
+          {muted ? <MicOff /> : <Mic />}
+        </button>
+        <button className="ghost end" onClick={() => void call(backend.stopSession())} title="End the call">
+          End
+        </button>
       </footer>
     </main>
   );
@@ -468,7 +440,7 @@ function EndView({ state, warn }: { state: AppState; warn: (m: string) => void }
         )}
         {notes.status !== "idle" && (
           <>
-            {notes.text ? <Markdown text={notes.text} streaming={notes.status === "streaming"} /> : <div className="thinking"><i /><i /><i /></div>}
+            {notes.text ? <Markdown text={notes.text} streaming={notes.status === "streaming"} /> : <NeuralLoader height={80} label="Reviewing your call" />}
             {notes.status === "error" && <p className="field-error">{notes.error}</p>}
             {notes.status === "done" && (
               <footer className="answer-foot">

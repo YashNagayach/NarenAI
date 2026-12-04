@@ -7,7 +7,6 @@ pub mod llm;
 pub mod openai;
 pub mod prompts;
 pub mod resume;
-pub mod screen;
 pub mod secrets;
 pub mod settings;
 pub mod stt;
@@ -55,15 +54,14 @@ struct Bootstrap {
 #[serde(rename_all = "camelCase")]
 struct Shortcuts {
     answer: &'static str,
-    screen: &'static str,
     toggle: &'static str,
 }
 
 const fn shortcut_labels() -> Shortcuts {
     if cfg!(target_os = "macos") {
-        Shortcuts { answer: "⌘⇧↩", screen: "⌥⌘↩", toggle: "⌘⇧Space" }
+        Shortcuts { answer: "⌘⇧↩", toggle: "⌘⇧Space" }
     } else {
-        Shortcuts { answer: "Ctrl+Shift+Enter", screen: "Ctrl+Alt+Enter", toggle: "Ctrl+Shift+Space" }
+        Shortcuts { answer: "Ctrl+Shift+Enter", toggle: "Ctrl+Shift+Space" }
     }
 }
 
@@ -144,13 +142,8 @@ fn answer_now(engine: EngineState<'_>) {
 }
 
 #[tauri::command]
-fn explain_screen(engine: EngineState<'_>) {
-    engine.explain_screen();
-}
-
-#[tauri::command]
-fn ask(engine: EngineState<'_>, text: String, with_screen: bool) {
-    engine.ask(text, with_screen);
+fn ask(engine: EngineState<'_>, text: String) {
+    engine.ask(text);
 }
 
 #[tauri::command]
@@ -233,9 +226,6 @@ fn primary_mod() -> Modifiers {
 fn shortcut_answer() -> Shortcut {
     Shortcut::new(Some(primary_mod() | Modifiers::SHIFT), Code::Enter)
 }
-fn shortcut_screen() -> Shortcut {
-    Shortcut::new(Some(primary_mod() | Modifiers::ALT), Code::Enter)
-}
 fn shortcut_toggle() -> Shortcut {
     Shortcut::new(Some(primary_mod() | Modifiers::SHIFT), Code::Space)
 }
@@ -244,8 +234,6 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut) {
     let engine = app.state::<Arc<Engine>>().inner().clone();
     if *shortcut == shortcut_answer() {
         engine.answer_now();
-    } else if *shortcut == shortcut_screen() {
-        engine.explain_screen();
     } else if *shortcut == shortcut_toggle() {
         if let Some(w) = app.get_webview_window("main") {
             if w.is_visible().unwrap_or(true) && w.is_focused().unwrap_or(false) {
@@ -298,7 +286,6 @@ pub fn run() {
             let gs = app.global_shortcut();
             for (sc, name) in [
                 (shortcut_answer(), "answer"),
-                (shortcut_screen(), "screen"),
                 (shortcut_toggle(), "show/hide"),
             ] {
                 if let Err(e) = gs.register(sc) {
@@ -314,7 +301,6 @@ pub fn run() {
             start_session,
             stop_session,
             answer_now,
-            explain_screen,
             ask,
             cancel_answer,
             set_muted,

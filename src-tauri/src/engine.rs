@@ -62,7 +62,6 @@ pub enum AnswerKind {
     Auto,
     Manual,
     Ask,
-    Screen,
     Intro,
 }
 
@@ -72,7 +71,6 @@ impl AnswerKind {
             AnswerKind::Auto => "auto",
             AnswerKind::Manual => "manual",
             AnswerKind::Ask => "ask",
-            AnswerKind::Screen => "screen",
             AnswerKind::Intro => "intro",
         }
     }
@@ -513,7 +511,7 @@ impl Engine {
                 return Some(self.show_intro(question, intro, replaces));
             }
         }
-        self.fire(kind, question, false, replaces)
+        self.fire(kind, question, replaces)
     }
 
     fn show_intro(&self, question: String, intro: String, replaces: Option<u64>) -> u64 {
@@ -599,16 +597,12 @@ impl Engine {
         }
     }
 
-    pub fn ask(self: &Arc<Self>, text: String, with_screen: bool) {
+    pub fn ask(self: &Arc<Self>, text: String) {
         let text = text.trim().to_string();
         if text.is_empty() {
             return;
         }
-        self.fire(AnswerKind::Ask, text, with_screen, None);
-    }
-
-    pub fn explain_screen(self: &Arc<Self>) {
-        self.fire(AnswerKind::Screen, "What's on my screen".into(), true, None);
+        self.fire(AnswerKind::Ask, text, None);
     }
 
     pub fn cancel_answer(&self) {
@@ -620,7 +614,7 @@ impl Engine {
     }
 
     /// Stream an AI answer. Returns the answer id, or None if it couldn't start.
-    fn fire(self: &Arc<Self>, kind: AnswerKind, question: String, with_screen: bool, replaces: Option<u64>) -> Option<u64> {
+    fn fire(self: &Arc<Self>, kind: AnswerKind, question: String, replaces: Option<u64>) -> Option<u64> {
         let trigger = Instant::now();
         let key = match self.answer_key() {
             Ok(k) => k,
@@ -641,8 +635,7 @@ impl Engine {
 
         let user_text = match kind {
             AnswerKind::Auto | AnswerKind::Manual | AnswerKind::Intro => prompts::suggest_reply(&transcript_text, &question),
-            AnswerKind::Ask => prompts::direct_question(&transcript_text, &question, with_screen),
-            AnswerKind::Screen => prompts::about_screen(&transcript_text),
+            AnswerKind::Ask => prompts::direct_question(&transcript_text, &question),
         };
         self.send(UiEvent::AnswerStart {
             id,
@@ -653,26 +646,11 @@ impl Engine {
 
         let this = self.clone();
         let handle = async_runtime::spawn(async move {
-            let image = if with_screen {
-                match tokio::task::spawn_blocking(crate::screen::capture_jpeg_b64).await {
-                    Ok(Ok(b64)) => Some(b64),
-                    Ok(Err(e)) => {
-                        this.finish(id, UiEvent::AnswerError { id, message: e });
-                        return;
-                    }
-                    Err(e) => {
-                        this.finish(id, UiEvent::AnswerError { id, message: e.to_string() });
-                        return;
-                    }
-                }
-            } else {
-                None
-            };
             let prompt = Prompt {
                 system: prompts::SYSTEM.into(),
                 context: prompts::context_block(&settings),
                 user_text,
-                image_b64: image,
+                image_b64: None,
             };
             let answerer = Answerer::new(this.http.clone(), &settings.model, key);
             let mut first: Option<Duration> = None;

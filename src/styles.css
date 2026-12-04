@@ -1,62 +1,74 @@
 /* Colours are RGB triplets so the floating panel can be see-through:
    --panel-alpha (Settings → Appearance → Background opacity) sets how much
    of the screen behind shows through. Text stays fully opaque. */
+/* Minimal graphite theme. Colours are RGB triplets so the floating panel
+   can be see-through: --panel-alpha (Settings → Appearance → Background
+   opacity) sets how much of the screen behind shows through. One muted
+   accent ("signal") marks live state, links and focus; everything else is
+   neutral. */
 :root {
-  --panel-alpha: 0.82;
-  --bg-rgb: 246 246 249;
+  --panel-alpha: 0.6;
+  --bg-rgb: 250 250 250;
   --surface-rgb: 255 255 255;
-  --surface2-rgb: 236 236 242;
+  --surface2-rgb: 240 240 242;
   --bg: rgb(var(--bg-rgb) / var(--panel-alpha));
-  /* Cards holding text stay more solid than the panel, so text over a busy
-     screen remains readable even at low opacity (0.3 → 0.72, 0.82 → 0.93). */
+  /* Settings/cards stay more solid than the panel so typing stays easy. */
   --surface: rgb(var(--surface-rgb) / calc(var(--panel-alpha) * 0.4 + 0.6));
   --surface-2: rgb(var(--surface2-rgb) / calc(var(--panel-alpha) * 0.4 + 0.6));
-  --border: rgb(20 20 40 / 0.12);
-  --text: #121217;
-  --text-2: #4d4d5c;
-  --text-3: #767686;
-  --accent: #5048e5;
-  --accent-hover: #4038d4;
-  --accent-soft: rgb(80 72 229 / 0.14);
-  --accent-text: #3f37c9;
-  --them: #0e7490;
-  --you: #5048e5;
-  --ok: #15803d;
-  --warn-bg: #fff3db;
+  --border: rgb(10 10 12 / 0.1);
+  --text: #0a0a0b;
+  --text-2: #52525b;
+  --text-3: #7a7a83;
+  --accent: #18181b; /* primary button */
+  --accent-hover: #000;
+  --accent-fg: #fafafa;
+  --accent-text: #2f7d63; /* signal: links, live dot */
+  --accent-soft: rgb(47 125 99 / 0.12);
+  --signal-rgb: 47 125 99;
+  --them: #18181b;
+  --you: #7a7a83;
+  --ok: #2f7d63;
+  --warn-bg: #fdf4e3;
   --warn-text: #7a4a00;
-  --danger: #c2261d;
-  --shadow: 0 1px 2px rgb(20 20 40 / 0.06), 0 4px 16px rgb(20 20 40 / 0.08);
+  --danger: #c0392b;
+  --shadow: 0 1px 2px rgb(10 10 12 / 0.05), 0 6px 18px rgb(10 10 12 / 0.06);
   --text-glow: 0 0 3px rgb(255 255 255 / 0.9);
-  --radius: 14px;
-  --radius-sm: 9px;
+  --neural-ink: 24 24 27;
+  --neural-glow: 47 125 99;
+  --radius: 10px;
+  --radius-sm: 8px;
   --answer-size: 16px;
   --transcript-size: 13.5px;
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg-rgb: 14 14 19;
-  --surface-rgb: 26 26 33;
-  --surface2-rgb: 38 38 48;
-  --border: rgb(255 255 255 / 0.12);
-  --text: #f2f2f6;
-  --text-2: #b4b4c4;
-  --text-3: #8a8a9c;
-  --accent: #7b74ff;
-  --accent-hover: #8e88ff;
-  --accent-soft: rgb(123 116 255 / 0.2);
-  --accent-text: #bcb8ff;
-  --them: #5fd0e8;
-  --you: #a7a2ff;
-  --ok: #4ade80;
-  --warn-bg: #3a2c10;
-  --warn-text: #f5c56b;
-  --danger: #ff6b61;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
-  /* Keeps text crisp over busy content showing through the panel. */
-  --text-glow: 0 1px 2px rgb(0 0 0 / 0.55);
+  --bg-rgb: 10 10 12;
+  --surface-rgb: 24 24 27;
+  --surface2-rgb: 39 39 42;
+  --border: rgb(255 255 255 / 0.09);
+  --text: #fafafa;
+  --text-2: #a1a1aa;
+  --text-3: #74747d;
+  --accent: #fafafa;
+  --accent-hover: #ffffff;
+  --accent-fg: #0a0a0b;
+  --accent-text: #8cc9ae;
+  --accent-soft: rgb(140 201 174 / 0.14);
+  --signal-rgb: 140 201 174;
+  --them: #fafafa;
+  --you: #74747d;
+  --ok: #8cc9ae;
+  --warn-bg: #33270f;
+  --warn-text: #f0c674;
+  --danger: #f87171;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.3);
+  /* Keeps white text crisp over whatever shows through the panel. */
+  --text-glow: 0 1px 3px rgb(0 0 0 / 0.65);
+  --neural-ink: 250 250 250;
+  --neural-glow: 140 201 174;
   color-scheme: dark;
 }
 
@@ -172,7 +184,7 @@ button:not(:disabled):active {
 
 .primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
   padding: 8px 14px;
   font-weight: 600;
 }
@@ -1183,4 +1195,202 @@ input[type="range"]:focus {
 }
 .resize-grip:hover {
   opacity: 1;
+}
+
+/* ---------- v0.3: minimal live view, see-through answers, motion ---------- */
+h1 {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.primary {
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+}
+.primary.large {
+  border-radius: var(--radius);
+  font-weight: 500;
+}
+.primary kbd {
+  background: rgb(127 127 127 / 0.2);
+  color: inherit;
+}
+.icon.active {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.segmented button.on {
+  box-shadow: none;
+  outline: 1px solid var(--border);
+}
+input[role="switch"]:checked {
+  background: var(--accent-text);
+}
+:focus-visible {
+  outline-color: var(--accent-text);
+}
+.status[data-state="live"] {
+  color: var(--text-2);
+  background: var(--accent-soft);
+}
+.status[data-state="live"] i {
+  background: var(--accent-text);
+}
+.app {
+  border-radius: 12px;
+}
+
+/* The live view is just the answer, a faint "last heard" line and a slim dock. */
+.live .answers {
+  max-height: none;
+  flex: 1;
+  padding: 14px 18px 6px;
+}
+.answer,
+.answer.streaming {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+.answer-q {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--text-3);
+  text-shadow: var(--text-glow);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.answer .md {
+  color: var(--text);
+  font-size: var(--answer-size);
+  line-height: 1.6;
+  font-weight: 450;
+}
+.answer-foot {
+  border-top: none;
+  min-height: 26px;
+}
+.latency {
+  color: var(--text-3);
+}
+.latency svg {
+  display: none;
+}
+
+/* Each newly revealed word fades and un-blurs into place. */
+.md .w {
+  display: inline;
+  animation: word-in 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes word-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+.caret {
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  border-radius: 1px;
+  background: var(--accent-text);
+  box-shadow: 0 0 8px rgb(var(--signal-rgb) / 0.8);
+  animation: caret-pulse 0.9s ease-in-out infinite;
+}
+@keyframes caret-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.neural {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.neural canvas {
+  width: 100%;
+  display: block;
+}
+.neural-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  animation: caret-pulse 1.8s ease-in-out infinite;
+}
+.listening {
+  display: grid;
+  align-content: center;
+  min-height: 60%;
+  gap: 8px;
+}
+.boot {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.last-heard {
+  margin: 0;
+  padding: 8px 18px;
+  font-size: 12.5px;
+  color: var(--text-3);
+  text-shadow: var(--text-glow);
+  border-top: 1px solid var(--border);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  user-select: text;
+}
+.live .transcript {
+  max-height: 34%;
+  flex: 0 1 auto;
+}
+.turn.them .who {
+  color: var(--them);
+}
+.dock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border-top: 1px solid var(--border);
+  padding: 8px 10px;
+}
+.dock .primary {
+  padding: 7px 14px;
+}
+.dock .end {
+  color: var(--danger);
+  padding: 7px 10px;
+}
+.earlier summary {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.earlier-item {
+  background: transparent;
+}
+.intro-card,
+.idle-card,
+.notes-card,
+.keyfield {
+  box-shadow: none;
+}
+.answer-kind {
+  color: var(--text-3);
+  font-weight: 600;
+}
+.context-line {
+  background: var(--surface-2);
 }

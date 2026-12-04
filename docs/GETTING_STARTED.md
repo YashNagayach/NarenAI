@@ -80,8 +80,7 @@ If there's no release yet, open the **Actions** tab. If no **Release** run is li
    - When the video asks a question, a **Suggested reply** card that streams in, with "First words in X s" underneath.
 5. Try the other features:
    - **Answer now:** ⌘⇧↩ on Mac, Ctrl+Shift+Enter on Windows.
-   - **Screen:** asks about what's on your screen. On Mac it will ask for Screen Recording permission the first time.
-   - Type a question into **Ask NarenAI anything…** and press Enter.
+   - Tap the **lines icon** next to the mic to show the full transcript.
 6. Press **End**, then **Summary & feedback**. You get the questions asked, what went well, what to improve and tips for next time.
 
 ### 5. Tell me what you saw
@@ -95,7 +94,6 @@ Setup and keys worked:            yes / no (error message: …)
 Suggested reply appeared by itself: yes / no
 "First words in … s" numbers:     …, …, …
 Answer now shortcut worked:       yes / no
-Screen question worked:           yes / no
 Notes after End worked:           yes / no
 Anything confusing or slow:       …
 ```

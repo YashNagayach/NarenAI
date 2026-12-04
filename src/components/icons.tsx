@@ -94,3 +94,8 @@ export const Minus = (p: P) => (
     <path d="M5 12h14" />
   </svg>
 );
+export const Lines = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 7h16M4 12h16M4 17h10" />
+  </svg>
+);

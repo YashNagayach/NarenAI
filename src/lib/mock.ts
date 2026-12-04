@@ -56,7 +56,7 @@ export function createMockBackend(): Backend {
     model: "gpt-6.1-terra",
     turbo: false,
     alwaysOnTop: true,
-    overlayOpacity: 0.82,
+    overlayOpacity: 0.6,
     textSize: "medium",
     theme: "dark",
     onboarded: !onboarding,
@@ -77,7 +77,7 @@ export function createMockBackend(): Backend {
     later(startDelay, step);
   }
 
-  function answer(kind: "auto" | "manual" | "ask" | "screen", question: string) {
+  function answer(kind: "auto" | "manual" | "ask", question: string) {
     const id = ++answerId;
     const t0 = performance.now();
     let first: number | null = null;
@@ -136,7 +136,7 @@ export function createMockBackend(): Backend {
   const base: Omit<Bootstrap, "settings" | "hasAnthropicKey" | "hasOpenaiKey" | "hasDeepgramKey" | "introFresh"> = {
     live: false,
     platform: navigator.platform.toLowerCase().includes("mac") ? "macos" : "windows",
-    version: "0.2.0",
+    version: "0.3.0",
     models: [
       { id: "gpt-6.1-terra", label: "GPT-6.1 Terra — fast, recommended for live calls", provider: "openai" },
       { id: "gpt-6-luna", label: "GPT-6 Luna — fastest, lowest cost", provider: "openai" },
@@ -146,7 +146,7 @@ export function createMockBackend(): Backend {
       { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — balanced", provider: "anthropic" },
       { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — fastest, lowest cost", provider: "anthropic" },
     ],
-    shortcuts: { answer: "⌘⇧↩", screen: "⌥⌘↩", toggle: "⌘⇧Space" },
+    shortcuts: { answer: "⌘⇧↩", toggle: "⌘⇧Space" },
     defaultAnswerStyle: DEFAULT_STYLE,
   };
 
@@ -176,7 +176,6 @@ export function createMockBackend(): Backend {
       emit({ type: "status", state: "idle", message: null });
     },
     answerNow: async () => answer("manual", SCRIPT[2]!.text),
-    explainScreen: async () => answer("screen", "What's on my screen"),
     ask: async (text) => answer("ask", text),
     cancelAnswer: async () => emit({ type: "answerCancelled", id: answerId }),
     setMuted: async () => {},

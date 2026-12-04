@@ -1,6 +1,6 @@
 [package]
 name = "narenai"
-version = "0.2.0"
+version = "0.3.0"
 description = "NarenAI - a fast, simple real-time meeting copilot"
 edition = "2021"
 rust-version = "1.85"
@@ -24,8 +24,6 @@ tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "json", "stream", "system-proxy"] }
 futures-util = { version = "0.3", features = ["sink"] }
 cpal = "0.18"
-image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
-base64 = "0.22"
 keyring = "4"
 thiserror = "2"
 log = "0.4"
@@ -38,10 +36,6 @@ pdf-extract = "0.12"
 zip = { version = "7", default-features = false, features = ["deflate"] }
 tauri-plugin-window-state = "2.4"
 
-# Screen capture for "ask about my screen". NarenAI targets macOS and Windows; on
-# Linux (dev/CI only) the feature reports itself as unavailable.
-[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
-xcap = "0.9"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "test-util"] }

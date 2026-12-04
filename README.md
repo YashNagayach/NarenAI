@@ -31,13 +31,12 @@ NarenAI listens to both sides of a call, transcribes them live, and shows a natu
 | Action | macOS | Windows |
 |---|---|---|
 | Answer the last question now | ⌘⇧↩ | Ctrl+Shift+Enter |
-| Ask about what's on screen | ⌥⌘↩ | Ctrl+Alt+Enter |
 | Show / hide NarenAI | ⌘⇧Space | Ctrl+Shift+Space |
 | Stop a streaming answer | Esc | Esc |
 
-You can also type a question into *Ask NarenAI anything*, with your screen attached if you toggle that on. Press **End** to finish, then **Summary & feedback** for the questions asked, what went well, what to improve and tips. Copy it with one click; it's also saved as Markdown in the app's data folder (`sessions/`).
+During a call the panel shows only the current answer, the last thing they said and three buttons: **Answer now**, the transcript toggle and mic pause. Press **End** to finish, then **Summary & feedback** for the questions asked, what went well, what to improve and tips. Copy it with one click; it's also saved as Markdown in the app's data folder (`sessions/`).
 
-**Permissions on macOS:** the first time you start, macOS asks for *Microphone* and *System Audio Recording* access. *Screen Recording* is only requested when you first ask about your screen. Capturing the other side needs macOS 14.6 or later; on older versions NarenAI hears only your microphone and tells you so.
+**Permissions on macOS:** the first time you start, macOS asks for *Microphone* and *System Audio Recording* access. Capturing the other side needs macOS 14.6 or later; on older versions NarenAI hears only your microphone and tells you so.
 
 **Tip:** wear headphones. NarenAI filters out your mic picking up the other side's audio, but headphones give the cleanest transcript.
 
@@ -64,7 +63,6 @@ You can also type a question into *Ask NarenAI anything*, with your screen attac
 │           streaming,                                                                │
 │           cached system+context prefix, pre-warm (max_tokens: 0) at start and       │
 │           every 4.5 min, refusal fallbacks, one retry on transient errors           │
-│ screen    on-demand capture → ≤1568 px JPEG (only when you ask)                     │
 │ secrets   OS keychain        settings  JSON in app config dir                       │
 └─────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -84,7 +82,7 @@ NarenAI applies the specific lessons from the public Cluely audit (see [`docs/CO
 - **Navigation lock:** the webview may only load NarenAI's own pages (`on_navigation`); new windows are denied.
 - **No generic IPC bridge:** 11 explicit commands. The webview's capabilities are just events, two window controls and two allow-listed console URLs.
 - **Model output can't navigate:** Markdown is rendered to React elements by a small parser that turns links into plain text.
-- **Prompt-injection guard:** the system prompt treats the transcript and screenshots as data, and the model is told never to output links.
+- **Prompt-injection guard:** the system prompt treats the transcript as data, and the model is told never to output links.
 - **Strict CSP** and a frozen prototype. Keys stay in the keychain and in Rust.
 
 ### Deliberately not included
@@ -134,13 +132,12 @@ What was verified while building this (on Linux):
 Not yet verified (needs real hardware and keys):
 - Live audio capture on macOS and Windows, including permission prompts and Core Audio tap behaviour.
 - A real call through Deepgram and OpenAI or Claude, and end-to-end latency numbers.
-- Screen capture (`xcap`) and the signed and notarized builds.
+- Signed and notarized builds.
 
 ## Roadmap
 1. **Hosted mode:** an optional NarenAI account so users don't need API keys. A small backend would mint short-lived Deepgram tokens and proxy the AI provider with usage metering.
 2. **Auto-update** with signed updates (`tauri-plugin-updater`), staged rollouts and a soft minimum version.
 3. **macOS 13–14.5 system audio** through ScreenCaptureKit, and **per-app capture** (WASAPI process loopback) so NarenAI hears only the meeting app.
 4. **Echo cancellation** on the mic channel for people on speakers.
-5. **Local OCR** before screenshots, so less goes to the model and answers come faster.
 6. **On-device transcription** option (Apple Silicon / NPU) for privacy and offline use.
-7. Configurable shortcuts, a choice of monitor for screen questions, and a searchable session history.
+7. Configurable shortcuts and a searchable session history.
