@@ -17,8 +17,8 @@ Despite its title, this page is about one thing: making sure the interviewer can
 | Listens from your side (system sound + mic) | **Had** | WASAPI loopback on Windows, a Core Audio tap on macOS. |
 | No virtual microphone or audio driver | **Had** | Uses the OS's own capture APIs; nothing is installed. |
 | Audio captured on your device | **Had**, and **Better** | Also: long silences are never sent, and Deepgram's training opt-out is on by default. |
-| Window left out of screen capture ("Private" switch, on by default) | **Declined** | Hides the assistant from the people on the call. |
-| No Dock, taskbar, Alt+Tab or Mission Control icon | **Declined** | Same reason. |
+| Window left out of screen capture ("Private" switch, on by default) | **Presentation Privacy** | Opt-in redaction on all platforms, plus Windows capture exclusion where supported. [Compatibility](PRESENTATION_PRIVACY.md) |
+| No Dock, taskbar, Alt+Tab or Mission Control icon | **Partial** | The running panel skips the taskbar and Dock. Other system listings depend on the OS. |
 | Unreadable name and no logo in Activity Monitor / Task Manager | **Declined** | Disguising a process is what malware does; it also triggers antivirus and notarization problems. |
 | Clicks and shortcuts don't move focus off the interview tab (beats tab-switch detection) | **Declined** | Built to get around coding-platform integrity checks. |
 | Cursor stays an arrow so a shared screen doesn't give it away | **Declined** | Same purpose. |
@@ -48,7 +48,7 @@ Despite its title, this page is about one thing: making sure the interviewer can
 | Get Answer, ⌘⇧Enter, "undetectable answers during invisibility mode" from what's on your screen | **Declined** | It reads the screen (e.g. a coding test) and is designed to work unseen. |
 | Dynamic Insights: questions detected from the transcript as clickable chips; Tab answers the top one | **Minimal** | Left out. In Manual mode, **Answer now** answers everything they asked since you last spoke, however long they paused. |
 | Auto-end at the end of the meeting (calendar, mic change) | **New**: auto-stop | Stops after 10 minutes with nobody speaking (Settings → Privacy, on by default). |
-| Invisibility toggle (hidden from screen share and taskbar) | **Declined** | See section 1. |
+| Invisibility toggle (hidden from screen share and taskbar) | **Partial** | Taskbar omission and capture compatibility are covered in section 1. |
 | Settings: output language | **Minimal** | Left out; answers are in English. |
 | Settings: meeting audio language | **Minimal** | Left out; calls are transcribed as English. |
 | Settings: change display | **Had** | Drag the window to any monitor; size and position are remembered. |

@@ -11,6 +11,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  private-reader:
+    name: macOS private reader
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: sh src-tauri/native/tests/run.sh --window
+
   test:
     name: Test (Linux)
     runs-on: ubuntu-24.04

@@ -6,6 +6,8 @@ pub mod engine;
 pub mod history;
 pub mod llm;
 pub mod openai;
+pub mod privacy;
+mod private_reader;
 pub mod prompts;
 pub mod report;
 pub mod resume;
@@ -38,6 +40,7 @@ struct ModelOption {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Bootstrap {
+    privacy: privacy::Status,
     settings: Settings,
     has_anthropic_key: bool,
     has_openai_key: bool,
@@ -70,9 +73,10 @@ const fn shortcut_labels() -> Shortcuts {
 }
 
 #[tauri::command]
-fn bootstrap(engine: EngineState<'_>) -> Bootstrap {
+async fn bootstrap(engine: EngineState<'_>, privacy: State<'_, privacy::Privacy>) -> Result<Bootstrap, String> {
     let settings = engine.settings();
-    Bootstrap {
+    Ok(Bootstrap {
+        privacy: privacy.status(),
         intro_fresh: settings.fresh_intro().is_some(),
         settings,
         has_anthropic_key: engine.secrets.has(Provider::Anthropic),
@@ -91,7 +95,20 @@ fn bootstrap(engine: EngineState<'_>) -> Bootstrap {
             .collect(),
         shortcuts: shortcut_labels(),
         keep_days_choices: settings::KEEP_DAYS_CHOICES,
-    }
+    })
+}
+
+#[tauri::command]
+async fn set_presentation_privacy(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    enabled: bool,
+) -> Result<privacy::Status, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<privacy::Privacy>().configure(&window, enabled)
+    })
+    .await
+    .map_err(|error| format!("Could not update presentation privacy ({error})."))
 }
 
 #[tauri::command]
@@ -245,12 +262,13 @@ fn panel_size(physical_w: f64, physical_h: f64, scale: f64) -> (f64, f64) {
 
 fn create_main_window(app: &AppHandle, on_top: bool) -> tauri::Result<()> {
     let (w, h) = default_panel_size(app);
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("NarenAI")
         .inner_size(w, h)
         .min_inner_size(320.0, 380.0)
         .center()
         .resizable(true)
+        .skip_taskbar(cfg!(target_os = "windows"))
         // A floating, see-through panel: the page draws its own translucent
         // background (opacity is a setting) and its own title bar.
         .decorations(false)
@@ -260,6 +278,7 @@ fn create_main_window(app: &AppHandle, on_top: bool) -> tauri::Result<()> {
         .on_navigation(is_app_url)
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .build()?;
+    app.state::<privacy::Privacy>().attach(&window);
     Ok(())
 }
 
@@ -281,6 +300,12 @@ fn shortcut_toggle() -> Shortcut {
     Shortcut::new(Some(primary_mod() | Modifiers::SHIFT), Code::Space)
 }
 
+fn show_panel(window: &tauri::WebviewWindow) {
+    if let Err(error) = window.unminimize().and_then(|_| window.show()).and_then(|_| window.set_focus()) {
+        log::warn!("could not restore panel: {error}");
+    }
+}
+
 fn on_shortcut(app: &AppHandle, shortcut: &Shortcut) {
     let engine = app.state::<Arc<Engine>>().inner().clone();
     if *shortcut == shortcut_answer() {
@@ -292,8 +317,7 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut) {
             if w.is_visible().unwrap_or(true) && w.is_focused().unwrap_or(false) {
                 let _ = w.hide();
             } else {
-                let _ = w.show();
-                let _ = w.set_focus();
+                show_panel(&w);
             }
         }
     }
@@ -303,8 +327,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
-                let _ = w.show();
-                let _ = w.set_focus();
+                show_panel(&w);
             }
         }))
         .plugin(tauri_plugin_opener::init())
@@ -325,12 +348,15 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let config_dir = app.path().app_config_dir()?;
             let data_dir = app.path().app_data_dir()?;
             let handle = app.handle().clone();
             let emit: Emit = Arc::new(move |ev| {
                 let _ = handle.emit("narenai", ev);
             });
+            app.manage(privacy::Privacy::load(&config_dir));
             let engine = Engine::new(emit, config_dir, data_dir);
             let on_top = engine.settings().always_on_top;
             app.manage(engine);
@@ -350,6 +376,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             bootstrap,
+            set_presentation_privacy,
+            private_reader::open_private_reader,
+            private_reader::update_private_reader,
             save_settings,
             save_key,
             start_session,
@@ -368,8 +397,16 @@ pub fn run() {
             generate_intro,
             export_report
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running NarenAI");
+        .build(tauri::generate_context!())
+        .expect("error while building NarenAI")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                if let Some(window) = _app.get_webview_window("main") {
+                    show_panel(&window);
+                }
+            }
+        });
 }
 
 #[cfg(test)]

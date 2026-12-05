@@ -1662,3 +1662,12 @@ input[role="switch"]:checked {
   font-weight: 600;
   margin-right: 4px;
 }
+
+.privacy-screen .sheet-body {
+  overflow-y: auto;
+  gap: 12px;
+  padding: 18px;
+}
+.privacy-screen h2, .privacy-screen p {
+  margin: 0;
+}

@@ -6,6 +6,7 @@ import { createMockBackend } from "./mock";
 import type { Bootstrap, PastCall, Provider, Settings, UiEvent } from "./types";
 
 export interface Backend {
+  setPresentationPrivacy(enabled: boolean): Promise<Bootstrap["privacy"]>;
   bootstrap(): Promise<Bootstrap>;
   saveSettings(settings: Settings): Promise<Settings>;
   /** Validates and stores the key. Resolves to an optional warning. */
@@ -31,7 +32,7 @@ export interface Backend {
   generateIntro(): Promise<string>;
   /** Save the review as a .docx in Downloads and show it; resolves to the path. */
   exportReport(markdown: string): Promise<string>;
-  minimize(): Promise<void>;
+  hide(): Promise<void>;
   close(): Promise<void>;
   startResize(): Promise<void>;
   onEvent(cb: (ev: UiEvent) => void): Promise<() => void>;
@@ -39,6 +40,7 @@ export interface Backend {
 
 function tauriBackend(): Backend {
   return {
+    setPresentationPrivacy: (enabled) => invoke("set_presentation_privacy", { enabled }),
     bootstrap: () => invoke<Bootstrap>("bootstrap"),
     saveSettings: (settings) => invoke<Settings>("save_settings", { settings }),
     saveKey: (provider, key) => invoke<string | null>("save_key", { provider, key }),
@@ -58,7 +60,7 @@ function tauriBackend(): Backend {
     importResume: (fileName, bytes) => invoke<string>("import_resume", { fileName, bytes: Array.from(bytes) }),
     generateIntro: () => invoke<string>("generate_intro"),
     exportReport: (markdown) => invoke<string>("export_report", { markdown }),
-    minimize: () => getCurrentWindow().minimize(),
+    hide: () => getCurrentWindow().hide(),
     close: () => getCurrentWindow().close(),
     startResize: () => getCurrentWindow().startResizeDragging("SouthEast"),
     onEvent: (cb) => listen<UiEvent>("narenai", (e) => cb(e.payload)),

@@ -170,7 +170,7 @@ export function createMockBackend(): Backend {
   const base: Omit<Bootstrap, "settings" | "hasAnthropicKey" | "hasOpenaiKey" | "hasDeepgramKey" | "introFresh"> = {
     live: false,
     platform: navigator.platform.toLowerCase().includes("mac") ? "macos" : "windows",
-    version: "0.5.1",
+    version: "0.6.3",
     models: [
       { id: "gpt-6.1-terra", label: "GPT-6.1 Terra — fast, recommended for live calls", provider: "openai" },
       { id: "gpt-6-luna", label: "GPT-6 Luna — fastest, lowest cost", provider: "openai" },
@@ -181,10 +181,15 @@ export function createMockBackend(): Backend {
       { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — fastest, lowest cost", provider: "anthropic" },
     ],
     shortcuts: { answer: "⌘⇧↩", toggle: "⌘⇧Space", mode: "⌘⇧." },
+    privacy: { enabled: false, affinity: "off", warning: null },
     keepDaysChoices: [1, 7, 30, 90, 0],
   };
 
   return {
+    setPresentationPrivacy: async (enabled) => {
+      base.privacy = { enabled, affinity: enabled ? "redactionOnly" : "off", warning: null };
+      return base.privacy;
+    },
     bootstrap: async () => ({
       ...base,
       settings,
@@ -257,7 +262,7 @@ export function createMockBackend(): Backend {
       await new Promise((r) => setTimeout(r, 400));
       return "/Users/you/Downloads/NarenAI review 2026-12-04 10-02.docx";
     },
-    minimize: async () => {},
+    hide: async () => {},
     close: async () => {},
     startResize: async () => {},
     onEvent: async (cb) => {
