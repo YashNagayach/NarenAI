@@ -50,7 +50,13 @@ export function ResumeInput({
   return (
     <div className="resume-input">
       <div className="resume-actions">
-        <button type="button" className="primary small" onClick={() => fileRef.current?.click()} disabled={busy}>
+        <button
+          type="button"
+          className="primary small"
+          onClick={() => fileRef.current?.click()}
+          disabled={busy}
+          title="Choose a PDF, Word (.docx) or text file. It's read on this computer."
+        >
           {busy ? "Reading…" : value ? "Upload a different file" : "Upload resume"}
         </button>
         <span className="field-hint">PDF, Word (.docx) or text, or paste below</span>
@@ -78,7 +84,7 @@ export function ResumeInput({
           </span>
         )}
       </div>
-      <label className="toggle-row">
+      <label className="toggle-row" title="Keep your resume saved on this computer for future calls">
         <span>
           <span className="toggle-label">Remember my resume for future calls</span>
           <span className="toggle-hint">Off: you'll be asked for it again next time you open NarenAI.</span>

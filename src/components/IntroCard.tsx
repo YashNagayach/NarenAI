@@ -65,12 +65,17 @@ export function IntroCard({ boot, onChanged }: { boot: Bootstrap; onChanged: () 
       ) : null}
       {error && <p className="field-error">{error}</p>}
       <footer className="answer-foot">
-        <button className="ghost small" onClick={() => void write()} disabled={busy}>
+        <button
+          className="ghost small"
+          onClick={() => void write()}
+          disabled={busy}
+          title="Write a fresh 100-word intro from your resume. It's shown instantly when they say 'tell me about yourself'."
+        >
           {busy ? "Writing…" : intro ? "Rewrite" : "Write my intro"}
         </button>
         <span className="spacer" />
         {intro && (
-          <button className="ghost small" onClick={copy}>
+          <button className="ghost small" onClick={copy} title="Copy your intro">
             {copied ? <Check width={13} height={13} /> : <Copy width={13} height={13} />}
             {copied ? "Copied" : "Copy"}
           </button>

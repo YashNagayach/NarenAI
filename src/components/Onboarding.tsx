@@ -51,7 +51,7 @@ export function Onboarding({
               <Notes /> <span><b>Notes when you're done.</b> Summary, decisions and action items in one click.</span>
             </li>
           </ul>
-          <button className="primary large" onClick={() => setStep(1)}>
+          <button className="primary large" onClick={() => setStep(1)} title="Set up NarenAI: connect your keys, then add your resume">
             Get started
           </button>
           <p className="fineprint">
@@ -69,10 +69,10 @@ export function Onboarding({
             <KeyField provider="openai" saved={boot.hasOpenaiKey} onSaved={keySaved} />
           </div>
           <div className="ob-actions">
-            <button className="ghost" onClick={() => setStep(0)}>
+            <button className="ghost" onClick={() => setStep(0)} title="Go back">
               Back
             </button>
-            <button className="primary" disabled={!hasKeys} onClick={() => setStep(2)}>
+            <button className="primary" disabled={!hasKeys} onClick={() => setStep(2)} title="Next: add your resume">
               Continue
             </button>
           </div>
@@ -92,11 +92,12 @@ export function Onboarding({
             onRememberChange={(rememberResume) => setDraft({ ...draft, rememberResume })}
           />
           <div className="ob-actions">
-            <button className="ghost" onClick={() => setStep(1)}>
+            <button className="ghost" onClick={() => setStep(1)} title="Go back to your API keys">
               Back
             </button>
             <button
               className="primary"
+              title="Save your resume and finish setup"
               disabled={saving || wordCount(draft.resume) < MIN_RESUME_WORDS}
               onClick={async () => {
                 setSaving(true);

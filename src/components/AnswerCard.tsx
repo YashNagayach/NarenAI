@@ -61,7 +61,7 @@ export function AnswerCard({ answer, onStop }: { answer: Answer; onStop: () => v
           </button>
         ) : (
           answer.text && (
-            <button className="ghost small" onClick={copy}>
+            <button className="ghost small" onClick={copy} title="Copy this answer">
               {copied ? <Check width={12} height={12} /> : <Copy width={12} height={12} />}
               {copied ? "Copied" : "Copy"}
             </button>
@@ -77,11 +77,14 @@ export function EarlierAnswers({ answers }: { answers: Answer[] }) {
   if (answers.length === 0) return null;
   return (
     <details className="earlier">
-      <summary>Previous answers ({answers.length})</summary>
+      <summary title="Show the earlier answers from this call">Previous answers ({answers.length})</summary>
       <ul>
         {answers.map((a) => (
           <li key={a.id}>
-            <button className="earlier-item" onClick={() => setOpen(open === a.id ? null : a.id)} aria-expanded={open === a.id}>
+            <button
+              className="earlier-item"
+              title={open === a.id ? "Hide this answer" : "Show this answer"}
+              onClick={() => setOpen(open === a.id ? null : a.id)} aria-expanded={open === a.id}>
               <span className="earlier-q">{a.kind === "intro" ? "Your intro" : a.question}</span>
             </button>
             {open === a.id && (

@@ -170,7 +170,7 @@ export function createMockBackend(): Backend {
   const base: Omit<Bootstrap, "settings" | "hasAnthropicKey" | "hasOpenaiKey" | "hasDeepgramKey" | "introFresh"> = {
     live: false,
     platform: navigator.platform.toLowerCase().includes("mac") ? "macos" : "windows",
-    version: "0.5.1",
+    version: "0.5.2",
     models: [
       { id: "gpt-6.1-terra", label: "GPT-6.1 Terra — fast, recommended for live calls", provider: "openai" },
       { id: "gpt-6-luna", label: "GPT-6 Luna — fastest, lowest cost", provider: "openai" },

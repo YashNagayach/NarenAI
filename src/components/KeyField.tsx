@@ -70,7 +70,7 @@ export function KeyField({
             <Check width={13} height={13} /> Connected
           </span>
         ) : (
-          <button type="button" className="link" onClick={() => void openExternal(info.url)}>
+          <button type="button" className="link" onClick={() => void openExternal(info.url)} title={`Open ${info.host} in your browser to create a key`}>
             Get a key ↗
           </button>
         )}
@@ -94,17 +94,17 @@ export function KeyField({
             aria-label={`${info.name} API key`}
             aria-invalid={!!error}
           />
-          <button className="primary small" disabled={!value.trim() || busy}>
+          <button className="primary small" disabled={!value.trim() || busy} title="Check this key and save it in your system keychain">
             {busy ? "Checking…" : "Connect"}
           </button>
           {saved && (
-            <button type="button" className="ghost small" onClick={() => setEditing(false)}>
+            <button type="button" className="ghost small" onClick={() => setEditing(false)} title="Keep the key you already have">
               Cancel
             </button>
           )}
         </form>
       ) : (
-        <button type="button" className="link subtle" onClick={() => setEditing(true)}>
+        <button type="button" className="link subtle" onClick={() => setEditing(true)} title={`Paste a different ${info.name} key`}>
           Replace key
         </button>
       )}

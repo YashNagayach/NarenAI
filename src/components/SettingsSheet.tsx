@@ -8,7 +8,7 @@ import { Trash, X } from "./icons";
 
 function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
   return (
-    <label className="toggle-row">
+    <label className="toggle-row" title={`Click to turn ${label.charAt(0).toLowerCase()}${label.slice(1)} on or off`}>
       <span>
         <span className="toggle-label">{label}</span>
         {hint && <span className="toggle-hint">{hint}</span>}
@@ -75,7 +75,7 @@ export function SettingsSheet({
       <aside className="sheet" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
         <header className="sheet-head">
           <h2>Settings</h2>
-          <button ref={closeRef} className="icon" onClick={onClose} aria-label="Close settings">
+          <button ref={closeRef} className="icon" onClick={onClose} aria-label="Close settings" title="Close (Esc). Changes are saved automatically.">
             <X />
           </button>
         </header>
@@ -96,13 +96,13 @@ export function SettingsSheet({
             <h3>Answers</h3>
             <Toggle
               label="Answer automatically"
-              hint={`When the other side finishes a question. Off (manual): press Answer now once they've finished, even after long pauses. Switch any time with the Auto/Manual button at the top or with ${boot.shortcuts.mode} anywhere.`}
+              hint={`When the other side finishes a question. Off (manual): press Answer now once they've finished, even after long pauses. Switch any time with the Auto | Manual switch at the bottom of the call screen or with ${boot.shortcuts.mode} anywhere.`}
               checked={s.autoAnswer}
               onChange={(autoAnswer) => update({ autoAnswer }, true)}
             />
             <label className="field">
               <span>OpenAI model</span>
-              <select value={s.model} onChange={(e) => update({ model: e.target.value }, true)}>
+              <select value={s.model} onChange={(e) => update({ model: e.target.value }, true)} title="The OpenAI model that writes your answers">
                 {boot.models
                   .filter((m) => m.provider === "openai")
                   .map((m) => (
@@ -131,7 +131,11 @@ export function SettingsSheet({
             {s.saveHistory && (
               <label className="field">
                 <span>Keep saved calls for</span>
-                <select value={s.keepDays} onChange={(e) => update({ keepDays: Number(e.target.value) }, true)}>
+                <select
+                  value={s.keepDays}
+                  onChange={(e) => update({ keepDays: Number(e.target.value) }, true)}
+                  title="Saved calls older than this are deleted automatically"
+                >
                   {boot.keepDaysChoices.map((d) => (
                     <option key={d} value={d}>
                       {keepLabel(d)}
@@ -157,6 +161,7 @@ export function SettingsSheet({
               className={`ghost small danger-text ${deleteState === "confirm" ? "confirm" : ""}`}
               onClick={() => void deleteAll()}
               onBlur={() => deleteState === "confirm" && setDeleteState("idle")}
+              title="Delete every saved call from this computer (asks you to confirm)"
             >
               <Trash width={13} height={13} />
               {deleteState === "idle" ? "Delete all saved calls" : deleteState === "confirm" ? "Delete everything? Click again" : deleteState}
@@ -177,6 +182,7 @@ export function SettingsSheet({
                 value={Math.round(s.overlayOpacity * 100)}
                 onChange={(e) => update({ overlayOpacity: Number(e.target.value) / 100 })}
                 aria-label="Background opacity"
+                title="How see-through the panel is. Lower lets you see more of what's behind it."
               />
             </label>
             <div className="field">
@@ -189,7 +195,12 @@ export function SettingsSheet({
                     ["large", "Large"],
                   ] as Array<[TextSize, string]>
                 ).map(([v, label]) => (
-                  <button key={v} role="radio" aria-checked={s.textSize === v} className={s.textSize === v ? "on" : ""} onClick={() => update({ textSize: v }, true)}>
+                  <button
+                    key={v}
+                    role="radio"
+                    title={`${label} text for answers and the transcript`}
+                    aria-checked={s.textSize === v}
+                    className={s.textSize === v ? "on" : ""} onClick={() => update({ textSize: v }, true)}>
                     {label}
                   </button>
                 ))}

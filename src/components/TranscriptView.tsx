@@ -51,6 +51,7 @@ export function TranscriptView({ turns, emptyHint }: { turns: Turn[]; emptyHint:
       {!follow && (
         <button
           className="jump"
+          title="Scroll to the newest line and keep following"
           onClick={() => {
             setFollow(true);
           }}

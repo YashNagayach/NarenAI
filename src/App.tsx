@@ -10,8 +10,9 @@ import { MIN_RESUME_WORDS, ResumeInput, wordCount } from "./components/ResumeInp
 import { Onboarding } from "./components/Onboarding";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { TranscriptView } from "./components/TranscriptView";
-import { Check, Clock, Copy, Gear, Lines, Mic, MicOff, Minus, Pin, Spark, X } from "./components/icons";
+import { Check, Clock, Copy, Gear, Lines, Mic, MicOff, Minus, Pin, X } from "./components/icons";
 import { HistorySheet } from "./components/HistorySheet";
+import { TooltipLayer } from "./components/Tooltip";
 import { useWindowKey } from "./lib/useWindowKey";
 import { NeuralLoader } from "./components/NeuralLoader";
 
@@ -119,6 +120,7 @@ export default function App() {
       )}
 
       <button className="resize-grip" aria-label="Resize" title="Drag to resize" onMouseDown={() => void backend.startResize()} />
+      <TooltipLayer />
       {historyOpen && <HistorySheet boot={boot} onClose={() => setHistoryOpen(false)} onWarning={warn} />}
       {settingsOpen && (
         <SettingsSheet
@@ -168,20 +170,6 @@ function TopBar({
           {label}
         </span>
       )}
-      {showControls && (
-        <button
-          className={`mode-chip ${boot.settings.autoAnswer ? "auto" : "manual"}`}
-          onClick={() => void backend.setAutoAnswer(!boot.settings.autoAnswer)}
-          aria-pressed={boot.settings.autoAnswer}
-          title={
-            boot.settings.autoAnswer
-              ? `Auto: answers appear when a question ends. Click for manual (${boot.shortcuts.mode})`
-              : `Manual: press Answer now when they've finished. Click for auto (${boot.shortcuts.mode})`
-          }
-        >
-          {boot.settings.autoAnswer ? "Auto" : "Manual"}
-        </button>
-      )}
       <span className="spacer" data-tauri-drag-region />
       {showControls && !live && (
         <>
@@ -221,7 +209,7 @@ function Notices({ state, onDismiss }: { state: AppState; onDismiss: (id: number
       {state.notices.map((n) => (
         <div key={n.id} className={`notice ${n.level}`}>
           <span>{n.message}</span>
-          <button className="icon small" onClick={() => onDismiss(n.id)} aria-label="Dismiss">
+          <button className="icon small" onClick={() => onDismiss(n.id)} aria-label="Dismiss" title="Dismiss this message">
             <X width={14} height={14} />
           </button>
         </div>
@@ -312,13 +300,27 @@ function IdleView({
     <main className="idle">
       <div className="idle-card">
         <h1>Ready for your call</h1>
-        <p className="lede">Press start when the call begins. NarenAI answers each question as soon as it's asked.</p>
+        <p className="lede">
+          Press start when the call begins.{" "}
+          {boot.settings.autoAnswer
+            ? "NarenAI answers each question as soon as it's asked."
+            : "In Manual, press Answer now whenever you want an answer."}
+        </p>
         <p className="context-line">
           <b>Resume:</b> {wordCount(resume)} words{boot.settings.rememberResume ? "" : " · just for now"}
         </p>
-        <button className="primary large start" onClick={start} disabled={starting}>
+        <button
+          className="primary large start"
+          onClick={start}
+          disabled={starting}
+          title="Start listening to your call. NarenAI hears both sides and answers their questions."
+        >
           <Mic /> {starting ? "Starting…" : "Start listening"}
         </button>
+        <div className="mode-row">
+          <span>Answers</span>
+          <ModeSwitch boot={boot} />
+        </div>
         {state.session === "error" && state.sessionMessage && <p className="field-error center">{state.sessionMessage}</p>}
       </div>
       <IntroCard boot={boot} onChanged={onRefresh} />
@@ -336,7 +338,7 @@ function IdleView({
           <kbd>{boot.shortcuts.mode}</kbd>
         </dd>
       </dl>
-      <button className="ghost small history-link" onClick={onHistory}>
+      <button className="ghost small history-link" onClick={onHistory} title="Read, download or delete your earlier calls">
         <Clock width={13} height={13} /> Past calls
       </button>
       <p className="fineprint center">
@@ -344,6 +346,36 @@ function IdleView({
         screen.
       </p>
     </main>
+  );
+}
+
+/** Auto / Manual answering, as a two-option switch. */
+function ModeSwitch({ boot }: { boot: Bootstrap }) {
+  const auto = boot.settings.autoAnswer;
+  const set = (on: boolean) => {
+    if (on !== auto) void backend.setAutoAnswer(on);
+  };
+  return (
+    <div className="mode-switch" role="radiogroup" aria-label="Answering mode">
+      <button
+        role="radio"
+        aria-checked={auto}
+        className={auto ? "on auto" : ""}
+        onClick={() => set(true)}
+        title={`Auto: NarenAI answers each question as soon as they finish asking. Switch with ${boot.shortcuts.mode}`}
+      >
+        Auto
+      </button>
+      <button
+        role="radio"
+        aria-checked={!auto}
+        className={!auto ? "on manual" : ""}
+        onClick={() => set(false)}
+        title={`Manual: nothing is answered until you press Answer now, so long pauses don't trigger an early answer. Switch with ${boot.shortcuts.mode}`}
+      >
+        Manual
+      </button>
+    </div>
   );
 }
 
@@ -383,30 +415,17 @@ function LiveView({ state, boot, warn }: { state: AppState; boot: Bootstrap; war
       )}
 
       <footer className="dock">
-        {boot.settings.autoAnswer ? (
-          <>
-            <span className="spacer" />
-            <button
-              className="icon"
-              onClick={() => void call(backend.answerNow())}
-              title={`Answer now (${boot.shortcuts.answer})`}
-              aria-label="Answer now"
-            >
-              <Spark />
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              className="primary"
-              onClick={() => void call(backend.answerNow())}
-              title={`Answer everything they asked since you last spoke (${boot.shortcuts.answer})`}
-            >
-              Answer now
-            </button>
-            <span className="spacer" />
-          </>
+        <ModeSwitch boot={boot} />
+        {!boot.settings.autoAnswer && (
+          <button
+            className="primary answer-now"
+            onClick={() => void call(backend.answerNow())}
+            title={`Answer everything they asked since you last spoke (${boot.shortcuts.answer})`}
+          >
+            Answer<span className="wide-only"> now</span>
+          </button>
         )}
+        <span className="spacer" />
         <button
           className={`icon ${showTranscript ? "active" : ""}`}
           onClick={() => setShowTranscript(!showTranscript)}
@@ -476,7 +495,11 @@ function EndView({ state, warn, onHistory }: { state: AppState; warn: (m: string
         {notes.status === "idle" && (
           <div className="notes-empty">
             <p>Get a personal review: a summary, every question you were asked, what you did well and where you can improve. Uses one AI request.</p>
-            <button className="primary" onClick={() => void backend.generateNotes().catch((e) => warn(errorText(e)))}>
+            <button
+              className="primary"
+              onClick={() => void backend.generateNotes().catch((e) => warn(errorText(e)))}
+              title="Write your personal review: summary, questions asked, what went well and what to improve"
+            >
               Generate Summary/Feedback
             </button>
           </div>
@@ -492,10 +515,15 @@ function EndView({ state, warn, onHistory }: { state: AppState; warn: (m: string
             )}
             {notes.status === "done" && (
               <footer className="answer-foot report-actions">
-                <button className="primary small" onClick={() => void exportDoc()} disabled={exporting}>
+                <button
+                  className="primary small"
+                  onClick={() => void exportDoc()}
+                  disabled={exporting}
+                  title="Save the review as a Word file in your Downloads folder (opens in Google Docs too)"
+                >
                   {exporting ? "Downloading…" : "Download now"}
                 </button>
-                <button className="ghost small" onClick={copy}>
+                <button className="ghost small" onClick={copy} title="Copy the review as plain text">
                   {copied ? <Check width={13} height={13} /> : <Copy width={13} height={13} />}
                   {copied ? "Copied" : "Copy"}
                 </button>
@@ -506,12 +534,16 @@ function EndView({ state, warn, onHistory }: { state: AppState; warn: (m: string
       </section>
 
       <details className="earlier">
-        <summary>Transcript</summary>
+        <summary title="Show everything that was said in this call">Transcript</summary>
         <TranscriptView turns={state.turns} emptyHint="" />
       </details>
 
       <div className="end-actions">
-        <button className="primary large start" onClick={() => void backend.startSession().catch((e) => warn(errorText(e)))}>
+        <button
+          className="primary large start"
+          onClick={() => void backend.startSession().catch((e) => warn(errorText(e)))}
+          title="Start listening to a new call"
+        >
           <Mic /> Start a new call
         </button>
         <button
@@ -521,7 +553,7 @@ function EndView({ state, warn, onHistory }: { state: AppState; warn: (m: string
         >
           Continue this call
         </button>
-        <button className="ghost" onClick={onHistory}>
+        <button className="ghost" onClick={onHistory} title="Read, download or delete your earlier calls">
           <Clock width={14} height={14} /> Past calls
         </button>
       </div>

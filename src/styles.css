@@ -1538,29 +1538,7 @@ input[role="switch"]:checked {
   font-size: inherit;
 }
 
-/* Auto / Manual answering switch in the top bar. */
-.mode-chip {
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  background: transparent;
-}
-.mode-chip.auto {
-  color: var(--accent-text);
-  border-color: rgb(var(--signal-rgb) / 0.4);
-  background: var(--accent-soft);
-}
-.mode-chip.manual {
-  color: var(--text);
-  border-color: rgb(255 255 255 / 0.25);
-}
-.mode-chip:hover {
-  border-color: var(--text-3);
-}
+
 
 /* ---------- v0.5: live insights, pause, past calls ---------- */
 .end-actions {
@@ -1661,4 +1639,96 @@ input[role="switch"]:checked {
   color: var(--text-3);
   font-weight: 600;
   margin-right: 4px;
+}
+
+/* ---------- v0.5.2: Auto/Manual switch in the dock, tooltips ---------- */
+.mode-switch {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgb(var(--surface2-rgb) / 0.7);
+}
+.mode-switch button {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 11px;
+  border-radius: 999px;
+  color: var(--text-3);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.mode-switch button:hover:not(.on) {
+  color: var(--text);
+  background: rgb(255 255 255 / 0.06);
+}
+.mode-switch button.on.auto {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px rgb(var(--signal-rgb) / 0.4);
+}
+.mode-switch button.on.manual {
+  color: var(--accent-fg);
+  background: var(--accent);
+}
+.mode-switch button:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+.dock .answer-now {
+  margin-left: 6px;
+}
+@media (max-width: 370px) {
+  .wide-only {
+    display: none;
+  }
+  .mode-switch button {
+    padding: 4px 8px;
+  }
+  .dock {
+    gap: 2px;
+    padding: 8px 8px;
+  }
+  .dock .answer-now {
+    margin-left: 4px;
+    padding: 7px 11px;
+  }
+  .dock .end {
+    padding: 7px 6px;
+  }
+}
+.mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.tooltip {
+  position: fixed;
+  z-index: 100;
+  max-width: min(260px, calc(100vw - 12px));
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: #f4f4f5;
+  color: #18181b;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+  animation: tip-in 0.12s ease-out;
+}
+.tooltip.above {
+  transform: translateY(-100%);
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
 }

@@ -85,7 +85,7 @@ export const CodeBlock = memo(function CodeBlock({ code: raw, lang }: { code: st
     <div className="codeblock">
       <div className="codeblock-head">
         <span className="codeblock-lang">{label}</span>
-        <button className="ghost small" onClick={copy}>
+        <button className="ghost small" onClick={copy} title="Copy the code">
           {copied ? <Check width={12} height={12} /> : <Copy width={12} height={12} />}
           {copied ? "Copied" : "Copy code"}
         </button>

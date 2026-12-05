@@ -78,7 +78,7 @@ If there's no release yet, open the **Actions** tab. If no **Release** run is li
    - When the video asks a question, a **Suggested reply** card that streams in, with "First words in X s" underneath.
 5. Try the other features:
    - **Answer now:** ⌘⇧↩ on Mac, Ctrl+Shift+Enter on Windows.
-   - **Auto / Manual:** click the **Auto** button at the top (or press ⌘⇧. on Mac, Ctrl+Shift+. on Windows) to switch to **Manual**. In Manual, NarenAI waits: nothing is answered until you press **Answer now**, and it then answers everything they asked since you last spoke, even if they paused a lot. Handy for interviewers who think out loud. Press it again to go back to Auto.
+   - **Auto / Manual:** use the **Auto | Manual** switch at the bottom-left (also under Start listening, or press ⌘⇧. on Mac, Ctrl+Shift+. on Windows) to switch to **Manual**. In Manual, NarenAI waits: nothing is answered until you press **Answer now**, and it then answers everything they asked since you last spoke, even if they paused a lot. Handy for interviewers who think out loud. Click **Auto** to go back. Not sure what a button does? Hover over it and a tip appears.
    - Tap the **lines icon** to show the full transcript.
 6. Press **End**, then **Generate Summary/Feedback**. You get a personal review: a summary, every question you were asked, what you did well, where you can improve and tips. Click **Download now** to get it as a Word file in Downloads; drag that into Google Drive to open it in Google Docs.
    - If the call carries on, **Continue this call** starts listening again without losing the transcript.

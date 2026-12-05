@@ -1,6 +1,6 @@
 # NarenAI privacy
 
-What NarenAI does with your calls, in plain words. Every promise below describes what the code does today (v0.5.1), and points to where.
+What NarenAI does with your calls, in plain words. Every promise below describes what the code does today (v0.5.2), and points to where.
 
 ## The short version
 
