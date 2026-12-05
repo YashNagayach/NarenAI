@@ -18,7 +18,7 @@ ParakeetAI describes a desktop Private switch and a Zoom window-filtering requir
 
 ### Mac private answer reader (preview)
 
-Start listening, enable Presentation Privacy, then select **Test private answer reader**. This replaces the regular webview with one native video surface inside the same borderless window. A consenting receiver should already be watching the intended display with a changing, harmless document behind the panel. Locally, read the **BLUE CIRCLE** marker. Ask what the receiver sees at that position. Press **⌘ Return** only when the receiver sees the moving document through the whole panel. A visible marker, black rectangle, frozen document, or missing local marker fails the check. Press **Esc** to restore the redacted controls. If an opaque empty panel prevents reading the instructions, Esc still works.
+Start listening and enable Presentation Privacy before sharing. On Mac the protected reader opens automatically. Esc hides the entire window before restoring the redacted controls. Show those controls after sharing with **⌘⇧Space**. This replaces the regular webview with one native video surface inside the same borderless window. A consenting receiver should already be watching the intended display with a changing, harmless document behind the panel. Locally, read the **BLUE CIRCLE** marker. Ask what the receiver sees at that position. Press **⌘ Return** only when the receiver sees the moving document through the whole panel. A visible marker, black rectangle, frozen document, or missing local marker fails the check. Press **Esc** to hide the panel. If an opaque empty panel prevents reading the instructions, Esc still works.
 
 After confirmation, the reader shows the latest completed answer and question. Left/right arrows page through a long answer. Settings, history, partial transcripts, and streaming tokens stay out of the reader. Move, resize, display reconfiguration, concealment and system sleep reset the reader to the marker. The meeting client controls its capture source. Return to redaction and recheck before changing that source, recording mode, meeting client or receiver. Anyone pointing a camera at the physical display can see the local reader.
 
@@ -36,7 +36,7 @@ If the reader fails the receiver test, another option on a Mac is to use two ext
 
 ## Manual compatibility matrix
 
-All receiver cases below are **untested** in this change. Native automated checks exercise frame creation, bounded pagination, capture flag setup, webview replacement, display invalidation, and return to redaction with synthetic content. They do not observe a meeting participant’s screen. Run each client/source combination on every applicable OS/CPU row. Mark unavailable hardware or unsupported client versions explicitly. A passing build establishes packaging only.
+In a reported v0.6.3 Google Meet full-display test, the receiver could see the ordinary NarenAI window or privacy controls. The protected marker and answer were not identified in that report. Receiver tests of the revised automatic reader flow remain pending. Native automated checks exercise frame creation, bounded pagination, capture flag setup, webview replacement, display invalidation, and return to redaction with synthetic content. They do not observe a meeting participant’s screen. Run each client/source combination on every applicable OS/CPU row. Mark unavailable hardware or unsupported client versions explicitly. A passing build establishes packaging only.
 
 | OS / architecture | Coverage |
 |---|---|

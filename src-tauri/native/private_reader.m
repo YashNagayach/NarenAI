@@ -17,7 +17,7 @@ typedef void (*ReaderClosed)(void *, bool);
 
 // NarenAI has one main webview. All access, including disposal, is on AppKit's main thread.
 static NRReader *active;
-static NSString * const marker = @"BLUE CIRCLE\n\nShare this display with a consenting receiver. Move a harmless document behind this panel.\n\nIf you can read BLUE CIRCLE and the receiver sees only the changing document, press ⌘ Return.\n\nIf they see the panel, any blank area, or a frozen image, press Esc.\n\nEsc returns to redaction.";
+static NSString * const marker = @"BLUE CIRCLE\n\nShare this display with a consenting receiver. Move a harmless document behind this panel.\n\nIf you can read BLUE CIRCLE and the receiver sees only the changing document, press ⌘ Return.\n\nIf they see the panel, any blank area, or a frozen image, press Esc.\n\nEsc hides the panel. Restore after sharing with ⌘⇧Space.";
 
 @implementation NRReader
 - (BOOL)acceptsFirstResponder { return YES; }
@@ -28,6 +28,8 @@ static NSString * const marker = @"BLUE CIRCLE\n\nShare this display with a cons
     [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
     [self.video flushAndRemoveImage];
     NSWindow *window = self.window;
+    // Remove the window from the shared desktop before restoring ordinary web controls.
+    [window orderOut:nil];
     self.browser.hidden = NO;
     [window makeFirstResponder:self.browser];
     [self removeFromSuperview];
@@ -124,7 +126,7 @@ bool nr_reader_open(void *webview, void *context, ReaderClosed closed) {
     view.video = video;
     view.browser = browser;
     view.pages = [NSMutableArray arrayWithObject:@0];
-    view.body = @"Waiting for a completed answer.\n\nEsc returns to redaction.";
+    view.body = @"Waiting for a completed answer.\n\nEsc hides the panel. Restore after sharing with ⌘⇧Space.";
     view.context = context;
     view.closed = closed;
     view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -151,7 +153,7 @@ void nr_reader_update(void *webview, const uint8_t *bytes, size_t length) {
     NRReader *reader = active;
     if (!reader || reader.browser != (__bridge NSView *)webview) return;
     NSString *text = [[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding];
-    reader.body = [@"Latest completed answer   ·   ← → pages   ·   Esc redact\n\n" stringByAppendingString:text ?: @""];
+    reader.body = [@"Latest completed answer   ·   ← → pages   ·   Esc hide\n\n" stringByAppendingString:text ?: @""];
     reader.pages = [NSMutableArray arrayWithObject:@0];
     reader.next = 0;
     if (reader.verified) [reader render];

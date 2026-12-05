@@ -51,7 +51,7 @@ static void testWindow(void) {
     [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeScreenNotification object:window];
     assert(![[surface valueForKey:@"verified"] boolValue]);
     [NSNotificationCenter.defaultCenter postNotificationName:NSWindowWillCloseNotification object:window];
-    assert(calls == 1 && !webview.hidden && !surface.superview);
+    assert(calls == 1 && !window.isVisible && !webview.hidden && !surface.superview);
     [window orderOut:nil];
 }
 
