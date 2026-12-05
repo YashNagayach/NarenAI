@@ -50,7 +50,12 @@ static NSString * const marker = @"BLUE CIRCLE\n\nShare this display with a cons
 }
 - (void)closing:(NSNotification *)note { [self finish:NO]; }
 - (BOOL)canConfirm {
-    if (@available(macOS 14.4, *)) return self.markerReady && self.video.readyForDisplay;
+    if ([self.video respondsToSelector:@selector(isReadyForDisplay)]) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunguarded-availability-new"
+        return self.markerReady && self.video.readyForDisplay;
+#pragma clang diagnostic pop
+    }
     return self.markerReady;
 }
 - (void)failed:(NSNotification *)note { [self finish:YES]; }
