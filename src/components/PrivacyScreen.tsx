@@ -16,10 +16,10 @@ interface Props {
   onExit: () => void;
   onRetry: () => void;
   onVerified: () => void;
-  onMinimize: () => void;
+  onHide: () => void;
 }
 
-export function PrivacyScreen({ status, platform, busy, live, onEnd, onExit, onRetry, onVerified, onMinimize }: Props) {
+export function PrivacyScreen({ status, platform, busy, live, onEnd, onExit, onRetry, onVerified, onHide }: Props) {
   const [step, setStep] = useState<"idle" | "check" | "exit">("idle");
   const canVerify = status.affinity === "excludedByOs" && !status.warning;
   return (
@@ -27,7 +27,7 @@ export function PrivacyScreen({ status, platform, busy, live, onEnd, onExit, onR
       <header className="topbar" data-tauri-drag-region>
         <span className="brand" data-tauri-drag-region>Presentation Privacy</span>
         <span className="spacer" data-tauri-drag-region />
-        <button className="ghost small" onClick={onMinimize}>Minimize</button>
+        <button className="ghost small" onClick={onHide} title={platform === "macos" ? "Restore with ⌘⇧Space" : "Restore with Ctrl+Shift+Space"}>Hide panel</button>
       </header>
       <main className="sheet-body stack">
         <h2>Content redacted</h2>

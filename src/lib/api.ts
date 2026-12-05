@@ -32,7 +32,7 @@ export interface Backend {
   generateIntro(): Promise<string>;
   /** Save the review as a .docx in Downloads and show it; resolves to the path. */
   exportReport(markdown: string): Promise<string>;
-  minimize(): Promise<void>;
+  hide(): Promise<void>;
   close(): Promise<void>;
   startResize(): Promise<void>;
   onEvent(cb: (ev: UiEvent) => void): Promise<() => void>;
@@ -60,7 +60,7 @@ function tauriBackend(): Backend {
     importResume: (fileName, bytes) => invoke<string>("import_resume", { fileName, bytes: Array.from(bytes) }),
     generateIntro: () => invoke<string>("generate_intro"),
     exportReport: (markdown) => invoke<string>("export_report", { markdown }),
-    minimize: () => getCurrentWindow().minimize(),
+    hide: () => getCurrentWindow().hide(),
     close: () => getCurrentWindow().close(),
     startResize: () => getCurrentWindow().startResizeDragging("SouthEast"),
     onEvent: (cb) => listen<UiEvent>("narenai", (e) => cb(e.payload)),

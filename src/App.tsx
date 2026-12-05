@@ -122,7 +122,7 @@ export default function App() {
       onExit={() => privacy.change(false)}
       onRetry={() => privacy.change(true)}
       onVerified={() => privacy.change(true, true)}
-      onMinimize={() => void backend.minimize()}
+      onHide={() => void backend.hide()}
     />
   );
 
@@ -243,7 +243,7 @@ function TopBar({
           </button>
         </>
       )}
-      <button className="icon" onClick={() => void backend.minimize()} title="Minimize" aria-label="Minimize">
+      <button className="icon" onClick={() => void backend.hide()} title={`Hide panel · restore with ${boot.shortcuts.toggle}`} aria-label="Hide panel">
         <Minus />
       </button>
       <button className="icon close" onClick={() => void backend.close()} title="Close NarenAI" aria-label="Close NarenAI">

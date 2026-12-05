@@ -1,6 +1,6 @@
 # Presentation Privacy
 
-Enable the setting or select **Redact** before sharing. The focused-window shortcut is **⌘⇧P / Ctrl+Shift+P**. The redacted screen replaces onboarding, settings, resume, notices, history, notes and streaming answers. Listening continues during redaction. Use **End listening** to stop a call. **Minimize** removes the safe panel from your desktop. Normal system listings and the meeting app’s picker may identify NarenAI.
+Enable the setting or select **Redact** before sharing. The focused-window shortcut is **⌘⇧P / Ctrl+Shift+P**. The redacted screen replaces onboarding, settings, resume, notices, history, notes and streaming answers. Listening continues during redaction. Use **End listening** to stop a call. **Hide panel** removes it from the desktop. Restore it with **⌘⇧Space** on Mac or **Ctrl+Shift+Space** on Windows, or open NarenAI again. The running panel skips the Windows taskbar and macOS Dock. A manually pinned launcher belongs to the user. Normal system listings and the meeting app’s picker may identify NarenAI.
 
 ## Platform behavior
 
@@ -8,13 +8,15 @@ Enable the setting or select **Redact** before sharing. The focused-window short
 |---|---|
 | Windows 10 version 2004 or later and Windows 11 | Requests WDA_EXCLUDEFROMCAPTURE for the main HWND, then reads it back. Windows requires desktop composition and a compatible capture path. Only an affirmative receiver check unlocks a local view on this configuration. |
 | Earlier Windows 10, unsupported capture, API error or unexpected affinity | Older systems may return monitor-only behavior or show a blank area. Keep content redacted if the panel, marker or a blank area is visible remotely. |
-| macOS 13 and later, Intel and Apple Silicon | Local redaction. ScreenCaptureKit filtering belongs to the capturing app. Apple identifies NSWindowSharingNone as legacy. Modern full-display shares may show the safe panel. To keep the entire panel off the desktop, minimize after redacting. |
+| macOS 13 and later, Intel and Apple Silicon | Local redaction. ScreenCaptureKit filtering belongs to the capturing app. Apple identifies NSWindowSharingNone as legacy. Modern full-display shares may show the safe panel. To keep the entire panel off the desktop, hide the panel after redacting. |
 | Other platforms | Local redaction only. |
 | Remote desktop, external camera, capture card, mirrored/virtual display, or unknown recorder | Receiver behavior is unverified. Keep content redacted. An external camera can see locally visible content. |
 
 Tauri exposes a content-protection setter. Its return type reports whether the call succeeded. Windows additionally provides native readback, which is why the adapter uses the documented Win32 calls. A matching value says nothing about the receiver. Tauri issue 14200 reports ScreenCaptureKit capturing protected windows on macOS 15+. [Tauri window API](https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindow.html#method.set_content_protected) · [Microsoft setter](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity) · [Microsoft readback](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getwindowdisplayaffinity) · [Apple AppKit](https://developer.apple.com/documentation/appkit/nswindow/sharingtype-swift.enum/none) · [Apple ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit/sccontentfilter) · [Tauri #14200](https://github.com/tauri-apps/tauri/issues/14200)
 
 ParakeetAI describes a desktop Private switch and a Zoom window-filtering requirement. Cluely documents device, Windows edition and full-display exceptions in its Live Insights guide. These are vendor descriptions of their products. NarenAI compatibility requires a receiver observation for the specific app, build and source. [ParakeetAI desktop FAQ](https://www.parakeet-ai.com/download) · [Cluely Live Insights](https://docs.cluely.com/feature/liveinsights)
+
+To read notes while sharing an entire display on a Mac, use two extended displays. Put NarenAI on the second display and share only the first. Check from the receiver before opening notes. Mirroring duplicates the panel.
 
 ## Verify a share
 

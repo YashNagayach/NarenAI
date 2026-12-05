@@ -267,6 +267,7 @@ fn create_main_window(app: &AppHandle, on_top: bool) -> tauri::Result<()> {
         .min_inner_size(320.0, 380.0)
         .center()
         .resizable(true)
+        .skip_taskbar(cfg!(target_os = "windows"))
         // A floating, see-through panel: the page draws its own translucent
         // background (opacity is a setting) and its own title bar.
         .decorations(false)
@@ -298,6 +299,12 @@ fn shortcut_toggle() -> Shortcut {
     Shortcut::new(Some(primary_mod() | Modifiers::SHIFT), Code::Space)
 }
 
+fn show_panel(window: &tauri::WebviewWindow) {
+    if let Err(error) = window.unminimize().and_then(|_| window.show()).and_then(|_| window.set_focus()) {
+        log::warn!("could not restore panel: {error}");
+    }
+}
+
 fn on_shortcut(app: &AppHandle, shortcut: &Shortcut) {
     let engine = app.state::<Arc<Engine>>().inner().clone();
     if *shortcut == shortcut_answer() {
@@ -309,8 +316,7 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut) {
             if w.is_visible().unwrap_or(true) && w.is_focused().unwrap_or(false) {
                 let _ = w.hide();
             } else {
-                let _ = w.show();
-                let _ = w.set_focus();
+                show_panel(&w);
             }
         }
     }
@@ -320,8 +326,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
-                let _ = w.show();
-                let _ = w.set_focus();
+                show_panel(&w);
             }
         }))
         .plugin(tauri_plugin_opener::init())
@@ -342,6 +347,8 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let config_dir = app.path().app_config_dir()?;
             let data_dir = app.path().app_data_dir()?;
             let handle = app.handle().clone();
@@ -387,8 +394,16 @@ pub fn run() {
             generate_intro,
             export_report
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running NarenAI");
+        .build(tauri::generate_context!())
+        .expect("error while building NarenAI")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                if let Some(window) = _app.get_webview_window("main") {
+                    show_panel(&window);
+                }
+            }
+        });
 }
 
 #[cfg(test)]

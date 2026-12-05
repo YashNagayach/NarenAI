@@ -91,7 +91,7 @@ NarenAI applies the specific lessons from the public Cluely audit (see [`docs/CO
 
 ### Presentation Privacy
 
-Click **Redact** before starting a share, or press **⌘⇧P / Ctrl+Shift+P** with NarenAI focused. The control is also in Settings. On macOS, the app replaces sensitive views with a redacted panel that you can minimize. On Windows, supported capture methods may omit the panel after a receiver checks the share. Listening and note generation continue. [Verification and compatibility checklist](docs/PRESENTATION_PRIVACY.md)
+Click **Redact** before starting a share, or press **⌘⇧P / Ctrl+Shift+P** with NarenAI focused. The control is also in Settings. On macOS, the app replaces sensitive views with a redacted panel that you can hide. On Windows, supported capture methods may omit the panel after a receiver checks the share. Listening and note generation continue. [Verification and compatibility checklist](docs/PRESENTATION_PRIVACY.md)
 
 ## Development
 
