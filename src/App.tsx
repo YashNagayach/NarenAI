@@ -114,6 +114,7 @@ export default function App() {
 
   if (privacy.covered) return (
     <PrivacyScreen
+      answers={state.answers}
       status={privacy.status}
       platform={boot.platform}
       busy={privacy.busy}

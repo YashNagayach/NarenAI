@@ -7,6 +7,7 @@ pub mod history;
 pub mod llm;
 pub mod openai;
 pub mod privacy;
+mod private_reader;
 pub mod prompts;
 pub mod report;
 pub mod resume;
@@ -376,6 +377,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             bootstrap,
             set_presentation_privacy,
+            private_reader::open_private_reader,
+            private_reader::update_private_reader,
             save_settings,
             save_key,
             start_session,

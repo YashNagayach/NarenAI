@@ -1,13 +1,18 @@
 import { useState } from "react";
 import type { PrivacyStatus } from "../lib/presentation";
 
+import { isTauri } from "../lib/api";
+import type { Answer } from "../lib/store";
+import { MacPrivateReader } from "./MacPrivateReader";
+
 export function compatibility(platform: string) {
   if (platform === "windows") return "Windows 10 version 2004 and later can exclude a window in supported capture paths. Other capture software can still show it.";
-  if (platform === "macos") return "macOS screen sharing can capture any visible notes. For full-display sharing, keep notes redacted. To read notes locally, share a different window or tab and check the receiver’s view first.";
+  if (platform === "macos") return "macOS can capture the regular window. Test the private answer reader with a receiver before using it on a shared display. Some receivers see a blank patch. Press Esc to return to redaction.";
   return "This platform uses local redaction. The shared display may still show this window.";
 }
 
 interface Props {
+  answers: Answer[];
   status: PrivacyStatus;
   platform: string;
   busy: boolean;
@@ -19,7 +24,7 @@ interface Props {
   onHide: () => void;
 }
 
-export function PrivacyScreen({ status, platform, busy, live, onEnd, onExit, onRetry, onVerified, onHide }: Props) {
+export function PrivacyScreen({ answers, status, platform, busy, live, onEnd, onExit, onRetry, onVerified, onHide }: Props) {
   const [step, setStep] = useState<"idle" | "check" | "exit">("idle");
   const canVerify = status.affinity === "excludedByOs" && !status.warning;
   return (
@@ -47,7 +52,9 @@ export function PrivacyScreen({ status, platform, busy, live, onEnd, onExit, onR
           <button className="primary" disabled={busy} onClick={onExit}>Turn off and show content</button>
           <button className="ghost" onClick={() => setStep("idle")}>Keep content redacted</button>
         </> : <>
-          <button className="ghost" disabled={busy} onClick={() => setStep("check")}>Verify shared view</button>
+          {platform === "macos" && isTauri && !status.warning
+            ? <MacPrivateReader answers={answers} disabled={busy} />
+            : <button className="ghost" disabled={busy} onClick={() => setStep("check")}>Verify shared view</button>}
           <button className="ghost" disabled={busy} onClick={() => setStep("exit")}>Turn off presentation privacy…</button>
         </>}
       </main>

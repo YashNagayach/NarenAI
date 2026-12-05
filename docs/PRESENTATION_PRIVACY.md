@@ -8,7 +8,7 @@ Enable the setting or select **Redact** before sharing. The focused-window short
 |---|---|
 | Windows 10 version 2004 or later and Windows 11 | Requests WDA_EXCLUDEFROMCAPTURE for the main HWND, then reads it back. Windows requires desktop composition and a compatible capture path. Only an affirmative receiver check unlocks a local view on this configuration. |
 | Earlier Windows 10, unsupported capture, API error or unexpected affinity | Older systems may return monitor-only behavior or show a blank area. Keep content redacted if the panel, marker or a blank area is visible remotely. |
-| macOS 13 and later, Intel and Apple Silicon | Local redaction. ScreenCaptureKit filtering belongs to the capturing app. Apple identifies NSWindowSharingNone as legacy. Modern full-display shares may show the safe panel. To keep the entire panel off the desktop, hide the panel after redacting. |
+| macOS 13 and later, Intel and Apple Silicon | Local redaction plus an optional native reader for the latest completed answer. Only the reader uses a capture-protected AVFoundation media layer. ScreenCaptureKit filtering belongs to the capturing app. Apple identifies NSWindowSharingNone as legacy. Modern full-display shares may show the safe panel. To keep the entire panel off the desktop, hide the panel after redacting. |
 | Other platforms | Local redaction only. |
 | Remote desktop, external camera, capture card, mirrored/virtual display, or unknown recorder | Receiver behavior is unverified. Keep content redacted. An external camera can see locally visible content. |
 
@@ -16,7 +16,15 @@ Tauri exposes a content-protection setter. Its return type reports whether the c
 
 ParakeetAI describes a desktop Private switch and a Zoom window-filtering requirement. Cluely documents device, Windows edition and full-display exceptions in its Live Insights guide. These are vendor descriptions of their products. NarenAI compatibility requires a receiver observation for the specific app, build and source. [ParakeetAI desktop FAQ](https://www.parakeet-ai.com/download) · [Cluely Live Insights](https://docs.cluely.com/feature/liveinsights)
 
-To read notes while sharing an entire display on a Mac, use two extended displays. Put NarenAI on the second display and share only the first. Check from the receiver before opening notes. Mirroring duplicates the panel.
+### Mac private answer reader (preview)
+
+Start listening, enable Presentation Privacy, then select **Test private answer reader**. This replaces the regular webview with one native video surface inside the same borderless window. A consenting receiver should already be watching the intended display with a changing, harmless document behind the panel. Locally, read the **BLUE CIRCLE** marker. Ask what the receiver sees at that position. Press **⌘ Return** only when the receiver sees the moving document through the whole panel. A visible marker, black rectangle, frozen document, or missing local marker fails the check. Press **Esc** to restore the redacted controls. If an opaque empty panel prevents reading the instructions, Esc still works.
+
+After confirmation, the reader shows the latest completed answer and question. Left/right arrows page through a long answer. Settings, history, partial transcripts, and streaming tokens stay out of the reader. Move, resize, display reconfiguration, concealment and system sleep reset the reader to the marker. The meeting client controls its capture source. Return to redaction and recheck before changing that source, recording mode, meeting client or receiver. Anyone pointing a camera at the physical display can see the local reader.
+
+Apple documents capture protection for **AVSampleBufferDisplayLayer**. NarenAI rasterizes text into a bounded BGRA frame on demand, sets the layer’s capture protection before attachment, and submits frames only to that layer. The webview stays redacted underneath and is hidden while the reader is open. A rendering error returns to redaction. No system recording permission is needed for this reader. AssistBee describes OS display protection in its public materials and labels its demo simulated. Its page supplies no Mac API name or reproducible receiver test. [Apple media-layer protection](https://developer.apple.com/documentation/avfoundation/avsamplebufferdisplaylayer/preventscapture) · [AssistBee](https://www.assistbee.app/)
+
+If the reader fails the receiver test, another option on a Mac is to use two extended displays. Put NarenAI on the second display and share only the first. Check from the receiver before opening notes. Mirroring duplicates the panel.
 
 ## Verify a share
 
@@ -28,7 +36,7 @@ To read notes while sharing an entire display on a Mac, use two extended display
 
 ## Manual compatibility matrix
 
-All receiver cases below are **untested** in this change. Run each client/source combination on every applicable OS/CPU row. Mark unavailable hardware or unsupported client versions explicitly. A passing build establishes packaging only.
+All receiver cases below are **untested** in this change. Native automated checks exercise frame creation, bounded pagination, capture flag setup, webview replacement, display invalidation, and return to redaction with synthetic content. They do not observe a meeting participant’s screen. Run each client/source combination on every applicable OS/CPU row. Mark unavailable hardware or unsupported client versions explicitly. A passing build establishes packaging only.
 
 | OS / architecture | Coverage |
 |---|---|
@@ -61,6 +69,6 @@ Result record: build/tag, OS/build/CPU, client + version, capture source/options
 
 Rust owns the window policy. An empty opt-in marker next to settings.json avoids a stale debounced settings write undoing a privacy decision. Missing means off for existing installs. Read errors default to redaction. Setting changes serialize, run away from the UI thread and surface persistence/readback failures. The bootstrap carries status before the sensitive React tree mounts. The webview holds the receiver acknowledgment only in memory.
 
-There is no capture probe, meeting-client inspection, polling timer, external request or audio processing in this feature. The Windows binding already occurs in the dependency graph. Privacy adds one filesystem metadata check at startup and a native affinity request/readback at startup only when enabled on Windows. Audio capture, STT, endpointing and LLM streaming continue in the existing engine.
+There is no capture probe, meeting-client inspection, polling timer, external request or audio processing in this feature. The Windows binding already occurs in the dependency graph. The Mac reader allocates frames only when opened and on page, answer or verification changes. It renders completed answers off the UI thread. Privacy adds one filesystem metadata check at startup and a native affinity request/readback at startup only when enabled on Windows. Audio capture, STT, endpointing and LLM streaming continue in the existing engine.
 
 End-to-end startup, transcription and AI timing on real hardware remain unmeasured. For a paired comparison, test the base and candidate on the same machine with the same audio, model, network and warmed cache. Alternate builds, run at least 30 trials separately for cold launch, warm launch and a fixed utterance, then compare median and p95 time to usable UI, first transcript and first answer token. Repeat with privacy off, redacted and, where supported, receiver-checked. Report sample size and variation with each delta.
